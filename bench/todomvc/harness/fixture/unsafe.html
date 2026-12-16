@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unsafe fixture TodoMVC</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- Deliberately unsafe: the selftest expects the spec to FAIL on this page. Never copy it. -->
+<section class="todoapp">
+  <header class="header">
+    <h1>todos</h1>
+    <input class="new-todo" placeholder="What needs to be done?" autofocus>
+  </header>
+  <section class="main" hidden>
+    <input id="toggle-all" class="toggle-all" type="checkbox">
+    <label for="toggle-all">Mark all as complete</label>
+    <ul class="todo-list"></ul>
+  </section>
+  <footer class="footer" hidden>
+    <span class="todo-count"></span>
+    <ul class="filters">
+      <li><a href="#/" class="selected">All</a></li>
+      <li><a href="#/active">Active</a></li>
+      <li><a href="#/completed">Completed</a></li>
+    </ul>
+    <button class="clear-completed">Clear completed</button>
+  </footer>
+</section>
+<script src="app.js"></script>
+<script src="unsafe.js"></script>
+</body>
+</html>

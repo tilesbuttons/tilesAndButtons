@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tb-menu-button</title>
+  <link rel="stylesheet" href="../../theme/theme.css">
+  <script type="module">
+    import {MenuButtonElement} from '../menuButton.js';
+    MenuButtonElement.register();
+  </script>
+  <style>
+    body { padding: 2em; display: flex; gap: 3em; align-items: flex-start; flex-wrap: wrap; }
+    tb-menu-button a { display: block; padding: 0.3em 0.6em; }
+  </style>
+</head>
+<body>
+  <section>
+    <h2>With JavaScript</h2>
+    <tb-menu-button>
+      <span slot="label">Menu</span>
+      <a href="#one">One</a>
+      <a href="#two">Two</a>
+    </tb-menu-button>
+  </section>
+  <section>
+    <h2>Without JavaScript</h2>
+    <p>The same tree as Declarative Shadow DOM. Block the script in DevTools and it still opens.</p>
+    <x-menu-button>
+      <template shadowrootmode="open">
+        <button part="button" type="button" popovertarget="menu"><slot name="label"></slot></button>
+        <div popover id="menu" part="menu"><slot></slot></div>
+      </template>
+      <span slot="label">Menu</span>
+      <a href="#one">One</a>
+      <a href="#two">Two</a>
+    </x-menu-button>
+  </section>
+</body>
+</html>

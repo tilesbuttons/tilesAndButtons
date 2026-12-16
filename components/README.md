@@ -23,6 +23,34 @@ ButtonElement.register();
 
 Colors come from [`@tilesbuttons/theme`](https://www.npmjs.com/package/@tilesbuttons/theme). Docs and source: https://github.com/tilesbuttons/tilesAndButtons/tree/main/components
 
+## Slots and node counts
+
+A `tb-card` has nine slots (`top-left`, `top`, `top-right`, `left`, default, `right`, `bottom-left`, `bottom`, `bottom-right`). A `tb-button` has a default slot and an `icon` slot. Only the slots that have a child are rendered, so a plain card holds 2 shadow nodes and a plain button 2. Add or remove a child, or change its `slot` attribute, and the slot appears or goes on the next microtask.
+
+## Keyed lists
+
+`syncList(parent, items, {key, create, update})` keeps a list of nodes in step with an array, one node per key. New keys are created, gone keys removed, kept nodes stay in place (focus, input state and listeners survive) and move only when the order changed. Removing 1 of 1,000 items is 1 DOM record. Source: [`keyed.js`](keyed.js).
+
+```js
+import {syncList} from '@tilesbuttons/components';
+
+function render(todos) {
+  syncList(list, todos, {
+    key: (todo) => todo.id,
+    create: (todo) => {
+      const li = document.createElement('li');
+      li.textContent = todo.title;
+      return li;
+    },
+    update: (li, todo) => {
+      if (li.textContent !== todo.title) li.textContent = todo.title;
+    },
+  });
+}
+```
+
+`update` runs for every kept item: write only values that differ. The parent holds only this list's nodes, and keys are unique. A complete list (add, toggle, remove, filter) with minimal row markup is in [AGENTS.md](../AGENTS.md#list-example).
+
 ## Configuration
 
 Every component built on `BaseElement` gets one built-in configuration method with two costs: **cheap** when it only uses static config, **powerful** when an app adds runtime config. Source: [`withConfig.js`](withConfig.js) (sync, always loaded) and [`configRuntime.js`](configRuntime.js) (loaded with `import()` the first time `applyConfig` / `loadConfig` runs). Showcase: [`dev/config.html`](dev/config.html) (`npx wds --root-dir .. --node-resolve --open /components/dev/config.html`). Tests: `npm run test:config`.
@@ -75,7 +103,7 @@ A file can target classes by full tag name; `"*"` is the base (every component):
 
 - A change on a class reaches its subclasses and `configure()` variants, never its siblings. `"*"` is found by walking the prototype chain up to the base; tags through `customElements.get(tag)`. A tag defined later gets its part when it registers.
 - Values only: `nameSpace` / `tagName` are ignored with a warning (the tag is already defined).
-- Connected elements update in place: host attributes sync, `configChangedCallback(changed)` runs if defined, Lit re-renders, and a `tb-config-changed` event (bubbles, composed) carries `detail.changed`, e.g. `['labels.ok']`.
+- Connected elements update in place: host attributes sync, `configChangedCallback(changed)` runs if defined, the element calls `requestUpdate()`, and a `tb-config-changed` event (bubbles, composed) carries `detail.changed`, e.g. `['labels.ok']`.
 - While `loadConfig` is pending, elements have `:state(configuring)`. On failure the current values stay and a warning is logged.
 
 ### Deep merge
@@ -105,13 +133,13 @@ Three small files, no dependencies: [`withHandleEvent.js`](withHandleEvent.js), 
 
 ### `withHandleEvent(Base)`
 
-The element is its own listener: `addEventListener(type, this)`, so there are no bound functions to keep. One `handleEvent(event)` calls the method named `on<type>` (`onclick`, `onkeydown`, `onpointerdown`...). Listeners are added in `connectedCallback` and removed in `disconnectedCallback`.
+The element is its own listener: `addEventListener(type, this)`, so there are no bound functions to keep. One `handleEvent(event)` calls the camelCase method for the type: `click` calls `onClick`, `keydown` calls `onKeyDown`, `pointerdown` calls `onPointerDown`, `dblclick` calls `onDblClick`. A custom `my-event` calls `onMyEvent`. Listeners are added in `connectedCallback` and removed in `disconnectedCallback`.
 
 ```js
 class Panel extends withHandleEvent(HTMLElement) {
   static events = ['click', {type: 'keydown', target: 'document'}];
-  onclick(event) {}
-  onkeydown(event) {}
+  onClick(event) {}
+  onKeyDown(event) {}
 }
 ```
 
@@ -123,7 +151,9 @@ class Panel extends withHandleEvent(HTMLElement) {
 | `capture` | `false` | Listen in the capture phase. |
 | `target` | the element | `'document'`, `'window'`, or a function `(el) => target`, for one page-level handler. |
 
-Note: avoid `on<type>` names you also set as DOM properties (`el.onclick = ...`); the browser would call those too.
+Naming: handler names are camelCase on purpose. They never collide with the browser's built-in lowercase `onclick` property, so `el.onclick = fn` keeps working and runs next to `onClick`. Event types are one lowercase word, so common compound types are spelled out in a table (`handlerName` in `withHandleEvent.js`); any other type gets its first letter capitalized.
+
+Import it from the subpath, `@tilesbuttons/components/withHandleEvent.js`. It is not exported from the package root.
 
 ### `withSwipeGesture(Base)`
 
@@ -136,14 +166,19 @@ class Slide extends withHandleEvent(withSwipeGesture(HTMLElement)) {
 slide.addEventListener('swipe', (e) => go(e.detail.direction));
 ```
 
-It works alone (the element then adds its own three passive listeners) and composed with `withHandleEvent` in either order (`withHandleEvent(withSwipeGesture(Base))` or `withSwipeGesture(withHandleEvent(Base))`), where the pointer events come through `handleEvent` next to the element's other events.
+It works alone (the element then adds its own four passive listeners) and composed with `withHandleEvent` in either order (`withHandleEvent(withSwipeGesture(Base))` or `withSwipeGesture(withHandleEvent(Base))`), where the pointer events come through `handleEvent` next to the element's other events.
 
-Only `pointerdown`, `pointerup` and `pointercancel` are used, all passive. Nothing runs on `pointermove`: the swipe is judged once, from the down point to the up point. Only the primary pointer counts; a second finger cancels the gesture. A browser scroll or pan ends in `pointercancel`, so a normal scroll is never a swipe. To receive vertical swipes on a touch screen, the element needs `touch-action` that leaves vertical panning to you (for example `pinch-zoom`); horizontal swipes work with `pan-y`.
+Only `pointerdown`, `pointermove`, `pointerup` and `pointercancel` are used, all passive. `pointermove` only locks the axis (horizontal or vertical) once the pointer is a few pixels away; the swipe is judged once, from the down point to the up point, by distance or by speed (a short fast flick counts). Only the primary pointer counts; a second finger cancels the gesture. A browser scroll or pan ends in `pointercancel`, so a normal scroll is never a swipe. To receive vertical swipes on a touch screen, the element needs `touch-action` that leaves vertical panning to you (for example `pinch-zoom`); horizontal swipes work with `pan-y`.
 
 | Option | Default | Meaning |
 |--------|---------|---------|
-| `distance` | `50` | Pixels the pointer must travel. |
-| `time` | `600` | Milliseconds from down to up, at most. |
+| `distance` | `50` | Pixels the pointer must travel (horizontal, and the most a vertical swipe needs). |
+| `ratio` | `0.05` | Vertical swipes need this share of the viewport height, between `minDistance` and `distance`. |
+| `minDistance` | `30` | Pixels, the least a vertical swipe needs. |
+| `velocity` | `0.4` | Pixels per millisecond: a gesture at least this fast is a flick and needs only `flick` pixels. |
+| `flick` | `20` | Pixels a flick must still travel. |
+| `lock` | `8` | Pixels after which the axis is locked; a gesture that ends on the other axis is ignored. |
+| `time` | `1000` | Milliseconds from down to up, at most. |
 | `dominance` | `1.5` | The main axis must be this many times the other; diagonals are ignored. |
 | `mouse` | `false` | Mouse pointers are ignored unless `true`. |
 | `filter` | none | `(pointerdown event) => boolean`; return `false` to ignore a gesture that starts there. |

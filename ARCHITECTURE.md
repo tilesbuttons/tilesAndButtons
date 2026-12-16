@@ -8,6 +8,7 @@ A framework for building PWAs on native Custom Elements. This page covers how th
 2. **Fast feedback.** No build step in development. Edit a file, refresh, see it.
 3. **Real pages, enhanced.** Every screen is a real HTML document. JavaScript enhances; it does not replace the browser's navigation, history, or rendering.
 4. **Small and low-maintenance.** Fewer moving parts beats clever abstractions. Code should be readable by a person and predictable for AI tools.
+5. **Efficient by design.** We don't make wasted DOM updates and then clean them up with a virtual DOM or a diffing layer. A change starts at the event that causes it and writes only the nodes it owns. The agent writing the code does the bookkeeping a framework would do. See [Updating the DOM](#updating-the-dom).
 
 ## Decisions
 
@@ -25,7 +26,7 @@ A framework for building PWAs on native Custom Elements. This page covers how th
 - **Templates:** `<template>` elements and `cloneNode`. No virtual DOM.
 - **Styles:** constructable stylesheets (`new CSSStyleSheet()` + `adoptedStyleSheets`), shared across instances.
 - **Reactivity:** `observedAttributes` + `attributeChangedCallback`; properties reflect to attributes where it makes sense. No reactive library.
-- **Events:** the `handleEvent` pattern via `withHandleEvent` (`onClick`, `onPointerDown`, …).
+- **Events:** the `handleEvent` pattern via `withHandleEvent` (handler names are camelCase and never the native lowercase `onclick`: `onClick`, `onPointerDown`, …).
 - **Registration:** `withRegister`. Tag = namespace + tag name, with namespace `tb-` (`card` → `tb-card`). Apps can re-register a component under their own prefix.
 - **Forms:** `ElementInternals` for form-associated components.
 
@@ -38,10 +39,27 @@ Rule: **adopt the idea, write our own code.** Each borrowed pattern is reimpleme
 | Pattern | What it is | Where |
 |---------|-----------|-------|
 | `with*` mixins | One behavior per mixin, composed onto `BaseElement`: `withRegister(withHandleEvent(BaseElement))` | `components/with*.js` |
-| `handleEvent` dispatch | The element is its own listener; `click` → `onClick`, `pointerdown` → `onPointerDown`. No bound closures, easy cleanup | `withHandleEvent` |
+| `handleEvent` dispatch | The element is its own listener; `click` → `onClick`, `pointerdown` → `onPointerDown`. camelCase leaves the native `el.onclick = fn` alone. No bound closures, easy cleanup | `withHandleEvent` |
 | Attribute-driven models | `data-space`, `data-theme`, `data-space-model` switch token sets and inherit down the tree | `theme/`, `space/` |
 | Static registration | `static tagName` + `static nameSpace` + `Class.register()` | `withRegister` |
 | Nine-slot card | Named slots `top-left` … `bottom-right` around a default slot: one layout primitive for tiles | `CardElement` |
+
+UI patterns (markup and CSS on these parts, like the product card, segmented button and menu button) are listed in [PATTERNS.md](PATTERNS.md), one line and a link each, with one file per pattern in `patterns/`. A UI pattern built in any project or deck is added there in the same PR.
+
+### Updating the DOM
+
+The event that changes something updates the nodes it affects, and nothing else runs.
+
+1. **Event to node.** The handler that changes a value writes that one node.
+   ```js
+   onSelect(part) { this.#name.textContent = part.name; this.#remove.disabled = !part.removable; }
+   ```
+2. **Build once, then update.** Create a node with `<template>` and `cloneNode` the first time. After that, change its text and attributes. Don't rebuild it with `innerHTML`.
+3. **Lists move existing nodes.** Keep one node per item, keyed by id. Add the new ones, remove the gone ones, and leave the rest alone. Reorder only when the order changed.
+4. **Per-frame values are the one exception.** A value that really changes every frame, like an AR distance or pose, is written from the frame loop through a compare-before-write helper (`setIf(el, key, value)`). Everything else stays out of the frame loop.
+5. **A component owns its own updates.** It reacts in `attributeChangedCallback` or a setter and touches only its own shadow tree. The page never reaches in.
+
+What doesn't belong here: re-rendering a whole panel from state and diffing the result, or a timer that redraws "just in case".
 
 ### Web component practices we follow
 

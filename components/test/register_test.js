@@ -42,4 +42,38 @@ describe('registration', () => {
       expect(customElements.get(tag)).to.equal(undefined);
     }
   });
+
+  it('the inner button of <tb-button> has no native tap box', async () => {
+    ButtonElement.register();
+    const el = document.createElement('tb-button');
+    el.textContent = 'Tap';
+    document.body.append(el);
+    try {
+      await new Promise((r) => requestAnimationFrame(r));
+      const inner = el.shadowRoot.querySelector('button');
+      const value = getComputedStyle(inner).webkitTapHighlightColor;
+      if (value !== undefined) expect(value).to.equal('rgba(0, 0, 0, 0)'); // Firefox does not expose it
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('the icon slot of <tb-button> has the icon styles, and no filter at rest', async () => {
+    ButtonElement.register();
+    const el = document.createElement('tb-button');
+    el.innerHTML = '<svg slot="icon" width="12" height="12"></svg>Go';
+    document.body.append(el);
+    try {
+      await new Promise((r) => requestAnimationFrame(r));
+      const icon = el.querySelector('svg');
+      expect(getComputedStyle(icon).filter).to.equal('none');
+      expect(getComputedStyle(icon).transitionProperty).to.contain('filter');
+      const css = ButtonElement.styles;
+      expect(css).to.contain("::slotted([slot='icon'])");
+      expect(css).to.match(/@media \(hover: hover\)\s*\{\s*button:hover ::slotted\(\[slot='icon'\]\)/);
+      expect(css).to.contain("aria-expanded='true'");
+    } finally {
+      el.remove();
+    }
+  });
 });

@@ -1,0 +1,227 @@
+{
+  "name": "react",
+  "date": "2026-12-01T19:38:43.803Z",
+  "machine": {
+    "chromium": "159.0.8154.6",
+    "playwright": "1.65.1",
+    "lighthouse": "12.8.2",
+    "node": "v22.11.0",
+    "cpu": "Intel(R) Core(TM) i7-10875H CPU @ 2.30GHz x16",
+    "memoryGB": 32,
+    "os": "Windows_NT 10.0.26300"
+  },
+  "spec": {
+    "passed": true,
+    "results": [
+      {
+        "name": "adds a todo on Enter, clears the input, trims, ignores empty",
+        "ok": true
+      },
+      {
+        "name": "shows the active count in .todo-count",
+        "ok": true
+      },
+      {
+        "name": ".toggle completes one todo and lowers the count",
+        "ok": true
+      },
+      {
+        "name": "filters work by click: Active, Completed, All",
+        "ok": true
+      },
+      {
+        "name": "selected filter link has class \"selected\"",
+        "ok": true
+      },
+      {
+        "name": ".toggle-all completes everything, again un-completes",
+        "ok": true
+      },
+      {
+        "name": "persists to localStorage and restores after reload",
+        "ok": true
+      },
+      {
+        "name": "hash routing: loading #/active and #/completed directly, and back button",
+        "ok": true
+      },
+      {
+        "name": "double-click edits a todo: Enter saves the new text",
+        "ok": true
+      },
+      {
+        "name": ".destroy deletes one todo",
+        "ok": true
+      },
+      {
+        "name": ".clear-completed removes completed todos",
+        "ok": true
+      },
+      {
+        "name": ".clear-completed is not visible with nothing completed",
+        "ok": true
+      }
+    ]
+  },
+  "size": {
+    "jsGzipBytes": 69982,
+    "cssGzipBytes": 1576,
+    "jsCssGzipBytes": 71558,
+    "totalTransferBytes": 71835,
+    "requests": 3,
+    "files": [
+      {
+        "type": "document",
+        "bytes": 277,
+        "url": "/"
+      },
+      {
+        "type": "stylesheet",
+        "bytes": 1576,
+        "url": "/assets/index-BgXCb6Jt.css"
+      },
+      {
+        "type": "script",
+        "bytes": 69982,
+        "url": "/assets/index-B9ZKBg_H.js"
+      }
+    ]
+  },
+  "runtime": {
+    "todoCount": 1000,
+    "runs": 5,
+    "steps": {
+      "add": {
+        "medianMs": 637.4,
+        "minMs": 544,
+        "maxMs": 984.5,
+        "medianSyncMs": 598.2,
+        "mutations": 10001,
+        "nodeChanges": 10001,
+        "mutationBudget": 3005,
+        "overBudget": true
+      },
+      "toggleAll": {
+        "medianMs": 49.8,
+        "minMs": 37.4,
+        "maxMs": 72.9,
+        "medianSyncMs": 11.9,
+        "mutations": 4008,
+        "nodeChanges": 4008,
+        "mutationBudget": 3005,
+        "overBudget": true
+      },
+      "filterActive": {
+        "medianMs": 40.1,
+        "minMs": 26.6,
+        "maxMs": 49,
+        "medianSyncMs": 7.7,
+        "mutations": 1005,
+        "nodeChanges": 1005,
+        "mutationBudget": 3005,
+        "overBudget": false
+      },
+      "filterCompleted": {
+        "medianMs": 53.5,
+        "minMs": 44,
+        "maxMs": 81.9,
+        "medianSyncMs": 0.6,
+        "mutations": 1005,
+        "nodeChanges": 1005,
+        "mutationBudget": 3005,
+        "overBudget": false
+      },
+      "clearCompleted": {
+        "medianMs": 8.4,
+        "minMs": 5.8,
+        "maxMs": 12.8,
+        "medianSyncMs": 0.5,
+        "mutations": 2,
+        "nodeChanges": 2,
+        "mutationBudget": 3005,
+        "overBudget": false
+      },
+      "addOne": {
+        "medianMs": 31.8,
+        "minMs": 29.3,
+        "maxMs": 32.7,
+        "medianSyncMs": 0.4,
+        "mutations": 13,
+        "nodeChanges": 13,
+        "mutationBudget": 5,
+        "overBudget": true
+      },
+      "toggleOne": {
+        "medianMs": 4.9,
+        "minMs": 4.6,
+        "maxMs": 6.3,
+        "medianSyncMs": 2.8,
+        "mutations": 12,
+        "nodeChanges": 12,
+        "mutationBudget": 5,
+        "overBudget": true
+      },
+      "editOne": {
+        "medianMs": 11.3,
+        "minMs": 9.1,
+        "maxMs": 16.7,
+        "medianSyncMs": 7.3,
+        "mutations": 15,
+        "nodeChanges": 15,
+        "mutationBudget": 5,
+        "overBudget": true
+      },
+      "deleteOne": {
+        "medianMs": 10.1,
+        "minMs": 4,
+        "maxMs": 12.6,
+        "medianSyncMs": 0.3,
+        "mutations": 5,
+        "nodeChanges": 5,
+        "mutationBudget": 5,
+        "overBudget": false
+      },
+      "toggleOneActive": {
+        "medianMs": 7.8,
+        "minMs": 6.2,
+        "maxMs": 14.9,
+        "medianSyncMs": 1.6,
+        "mutations": 6,
+        "nodeChanges": 6,
+        "mutationBudget": 5,
+        "overBudget": true
+      }
+    },
+    "heapAfterAddMB": 5.24,
+    "heapBaselineMB": 1.75,
+    "domNodesAfterAdd": 6064
+  },
+  "lighthouse": {
+    "runs": [
+      {
+        "score": 100,
+        "lcpMs": 1235.2,
+        "tbtMs": 0,
+        "transferBytes": 72482
+      },
+      {
+        "score": 100,
+        "lcpMs": 1246.2,
+        "tbtMs": 4,
+        "transferBytes": 72482
+      },
+      {
+        "score": 100,
+        "lcpMs": 1236.9,
+        "tbtMs": 0,
+        "transferBytes": 72482
+      }
+    ],
+    "median": {
+      "score": 100,
+      "lcpMs": 1236.9,
+      "tbtMs": 0,
+      "transferBytes": 72482
+    }
+  }
+}

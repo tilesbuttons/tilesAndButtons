@@ -1,13 +1,12 @@
 ---
-tile: 0-4
-title: Tradeoffs
+tile: 0-6
+title: Why use it
 ---
 
-# Tradeoffs
+# Why use it
 
-- **Plain CSS, no build step.** Custom properties, `em`, `calc()`. No preprocessor, no dependencies.
-- **Levels ignore the parent.** They never compose; use steps inside components.
-- **Opt-in spacing.** `data-space` alone only changes text; add `data-space-model="relative"` to scale the box too.
-- **`em` tokens resolve per element.** A token set on a parent is inherited as a formula and re-resolved at each child's size. That is the point, but it is not a fixed length.
-- **Silent fallback.** An invalid value (`huge`, `12px`) is ignored and the size is inherited.
-- **Not included:** spacing that follows the container's size. The model sizes by text only.
+- **One attribute sizes a whole subtree.** Text, padding, gaps, radius and borders change together.
+- **Nesting just works.** Steps compose, so `larger` inside `larger` is 1.44 times the base.
+- **Readers pick their size.** `<tb-space>` switches it, remembers the choice and loads it with no flash. **Optional:** it is the only part that needs the script.
+- **Plain CSS.** One stylesheet does the sizing. No build step and no dependencies.
+- **Opt in where you want it.** Nothing changes until an element asks.

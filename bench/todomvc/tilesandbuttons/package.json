@@ -1,0 +1,14 @@
+{
+  "name": "todomvc-tilesandbuttons",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TodoMVC on tilesAndButtons: native Custom Elements, no build step. A benchmark entry.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@tilesbuttons/components": "0.1.0",
+    "@tilesbuttons/theme": "0.1.0"
+  }
+}

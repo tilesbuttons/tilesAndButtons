@@ -1,0 +1,25 @@
+{
+  "note": "Agent build rerun with coding time. Four fresh Sonnet subagents, one worktree each from main with empty app folders, prompt.md with one STACK section. Cost from tilesDeck/bench/cost.mjs on the subagent run logs (same price file as build-cost.json). The raw run logs are not kept in this repository; the built apps were not committed.",
+  "date": "2026-12-06",
+  "model": "Sonnet",
+  "machine": "Intel Core i7-10875H, 32 GB, Windows 11, Node 22.11.0",
+  "runs": {
+    "tilesandbuttons": [
+      {"durationMs": 227946, "billedCostUsd": 0.52, "turns": 15, "outputTokens": 15826, "endContextTokens": 77253, "specPassedAtEnd": true},
+      {"durationMs": 273412, "billedCostUsd": 0.43, "turns": 14, "outputTokens": 14563, "endContextTokens": 71381, "specPassedAtEnd": true}
+    ],
+    "react": [
+      {"durationMs": 683073, "billedCostUsd": 0.89, "turns": 32, "outputTokens": 24517, "endContextTokens": 87753, "specPassedAtEnd": true, "note": "Vite 8 failed on Node 22.11, fell back to Vite 6.4.6"},
+      {"durationMs": 479790, "billedCostUsd": 0.79, "turns": 32, "outputTokens": 22444, "endContextTokens": 83453, "specPassedAtEnd": true, "note": "Vite 8 failed on Node 22.11, fell back to Vite 6.4.6"}
+    ]
+  },
+  "median": {
+    "tilesandbuttons": {"codingMinutes": 4.2, "billedCostUsd": 0.48},
+    "react": {"codingMinutes": 9.7, "billedCostUsd": 0.84}
+  },
+  "buildAndInstall": {
+    "note": "Measured 2026-12-06 on the committed apps in this folder.",
+    "react": {"buildSeconds": [2.75, 2.37, 2.27], "freshInstallSeconds": 11.7, "nodeModulesMB": 95},
+    "tilesandbuttons": {"buildSeconds": null, "freshInstallSeconds": 1.9, "nodeModulesKB": 109}
+  }
+}

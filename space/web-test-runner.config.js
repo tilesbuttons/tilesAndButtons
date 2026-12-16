@@ -5,6 +5,7 @@ const names = (process.env.BROWSERS || 'chromium,firefox,webkit').split(',');
 
 export default {
   files: 'test/**/*.test.js',
+  rootDir: '..', // the demo test reads ../decks/space
   nodeResolve: true,
   browsers: names.map((product) => playwrightLauncher({product})),
   testFramework: {config: {timeout: 5000}},

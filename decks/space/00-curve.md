@@ -1,0 +1,1016 @@
+---
+tile: 0-0
+title: The curve
+---
+
+<!-- GENERATED from 00-curve.md.tpl by inline-space.mjs: edit the template, not 00-curve.md. -->
+<style>
+/*
+ * tilesAndButtons relative space model.
+ *
+ * data-space on any element sets its font size; every spacing token is in em, so
+ * padding, margins, gaps, radii and borders scale with the text of that subtree.
+ * - Levels (xx-small … xxx-large) are multiples of 1rem: they follow the viewer's
+ *   default font size and zoom, and ignore the parent.
+ * - Steps (smaller | larger) move one --tb-space-step from the parent's size, so
+ *   they compose: larger inside larger is 1.44×.
+ */
+
+:root {
+  --tb-space-step: 1.2;
+  --tb-padding: 0.5em;
+  --tb-margin: 0em;
+  --tb-gap: 0.5em;
+  --tb-border-radius: 0.25em;
+  --tb-border-width: 0.0625em;
+  --tb-outline-width: 0.125em;
+  --tb-line-height: 1.4; /* unitless, so each element multiplies its own font size */
+  line-height: var(--tb-line-height);
+}
+
+/* Levels: CSS keyword ratios, anchored to the root font size. */
+[data-space='xx-small'] { font-size: 0.6rem; }
+[data-space='x-small'] { font-size: 0.75rem; }
+[data-space='small'] { font-size: 0.889rem; }
+[data-space='medium'] { font-size: 1rem; }
+[data-space='large'] { font-size: 1.2rem; }
+[data-space='x-large'] { font-size: 1.5rem; }
+[data-space='xx-large'] { font-size: 2rem; }
+[data-space='xxx-large'] { font-size: 3rem; }
+
+/* Steps: relative to the parent's font size. */
+[data-space='smaller'] { font-size: calc(1em / var(--tb-space-step)); }
+[data-space='larger'] { font-size: calc(1em * var(--tb-space-step)); }
+
+/* Apply the tokens. Each em resolves against this element's own font size. */
+[data-space-model='relative'] {
+  box-sizing: border-box;
+  padding: var(--tb-padding);
+  margin: var(--tb-margin);
+  gap: var(--tb-gap);
+  border-radius: var(--tb-border-radius);
+  border-width: var(--tb-border-width);
+  outline-width: var(--tb-outline-width);
+  line-height: var(--tb-line-height);
+}
+.curve { position: relative; width: 100%; aspect-ratio: 1000 / 400; margin: 0.25em 0 0; }
+.curve svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.curve .grid line { stroke: var(--tb-border-color); stroke-width: 1; opacity: 0.5; }
+.curve text { font-size: 14px; fill: currentColor; opacity: 0.7; }
+.curve .line { fill: none; stroke: var(--tb-outline-color); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.curve .dot { fill: var(--tb-outline-color); stroke: var(--tb-background-color); stroke-width: 2; }
+.curve .level { position: absolute; white-space: nowrap; }
+.curve .level.below { transform: translate(0.2rem, 0.2rem); }
+.curve .level.above { transform: translate(calc(-100% - 0.2rem), calc(-100% - 0.2rem)); }
+</style>
+<script>
+var tbComponents = (function (exports) {
+    'use strict';
+
+    const DEFINED = Symbol('defined');
+
+    function withRegister(Base) {
+        return class Register extends Base {
+            constructor() {
+                super();
+            }
+
+            static nameSpace = 'tb-';
+            static register(tagName) {
+                tagName = tagName ?? `${this.nameSpace}${this.tagName}`;
+                if (!tagName) {
+                    throw `Tag name required`
+                }
+
+                if (!window?.customElements) {
+                    throw `Invalid environment`;
+                }
+
+                const registry = window.customElements;
+                if (registry.get(tagName)) {
+                    console.warn(`Custom element ${tagName} already defined`);
+                    return registry.get(tagName);
+                }
+                // One constructor cannot be defined under two names.
+                const Ctor = Object.hasOwn(this, DEFINED) ? class extends this {} : this;
+                registry.define(tagName, Ctor);
+                this[DEFINED] = true;
+                return Ctor;
+            }
+        }
+    }
+
+    // Configuration pattern for the base component. See README "Configuration".
+    //
+    // Cheap path (this file, synchronous): `static config` per class, merged down the
+    // prototype chain, frozen and cached; `configure()` returns a configured subclass.
+    // Powerful path (configRuntime.js, loaded with import() on first use): change
+    // notification, warnings, shadowing logs, `loadConfig()` with fetched JSON.
+    //
+    // Precedence, lowest → highest, per class level (closest class wins):
+    //   parent resolved → own static config → own runtime layer → element attributes
+
+    const IS_BASE = Symbol('tb.configBase'); // marks the class withConfig() creates
+    const RUNTIME = Symbol('tb.runtimeConfig'); // a class's own runtime layer
+    const CACHE = Symbol('tb.configCache'); // a class's own resolved cache
+    const WRITTEN = Symbol('tb.configWritten'); // attribute values an element wrote from config
+    const INTERNALS = Symbol('tb.internals');
+    const BLOCKED$1 = new Set(['__proto__', 'constructor', 'prototype']); // prototype-pollution guard
+    const NAME_KEYS = ['nameSpace', 'tagName']; // fixed once the element is defined
+    const ROOT = Object.freeze({}); // the base's parent: one object, so its cache holds
+
+    /** Connected elements built on withConfig; read only when runtime config is applied. */
+    const connected = new Set();
+    /** Classes whose config has been resolved (for shadowing reports). */
+    const known = new Set();
+
+    const isPlainObject = (v) =>
+      v !== null &&
+      typeof v === 'object' &&
+      (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
+
+    const copy = (v) => (Array.isArray(v) ? v.map(copy) : isPlainObject(v) ? deepMerge({}, v) : v);
+
+    /** Objects merge key by key at any depth; arrays and primitives replace. */
+    function deepMerge(base, over) {
+      const out = {...base};
+      for (const key of Object.keys(over)) {
+        if (BLOCKED$1.has(key)) continue;
+        const v = over[key];
+        out[key] = isPlainObject(v) && isPlainObject(out[key]) ? deepMerge(out[key], v) : copy(v);
+      }
+      return out;
+    }
+
+    /** Runtime layers accumulate; `null` removes an override (back to the inherited value). */
+    function mergeLayer(layer, over) {
+      const out = {...layer};
+      for (const key of Object.keys(over)) {
+        if (BLOCKED$1.has(key)) continue;
+        const v = over[key];
+        if (v === null) {
+          delete out[key];
+        } else if (isPlainObject(v)) {
+          const merged = mergeLayer(isPlainObject(out[key]) ? out[key] : {}, v);
+          if (Object.keys(merged).length) out[key] = merged;
+          else delete out[key];
+        } else {
+          out[key] = copy(v);
+        }
+      }
+      return out;
+    }
+
+    function deepFreeze(v) {
+      if (v && typeof v === 'object' && !Object.isFrozen(v)) {
+        Object.values(v).forEach(deepFreeze);
+        Object.freeze(v);
+      }
+      return v;
+    }
+
+    /** A class's own static config, plus legacy `static tagName` / `nameSpace`. */
+    function ownStatic(C) {
+      const own = Object.hasOwn(C, 'config') && isPlainObject(C.config) ? {...C.config} : {};
+      for (const key of NAME_KEYS) {
+        if (!(key in own) && Object.hasOwn(C, key) && typeof C[key] === 'string') own[key] = C[key];
+      }
+      return own;
+    }
+
+    const isBase = (C) => Object.hasOwn(C, IS_BASE);
+
+    /** Walks a class up to its withConfig base. */
+    function findBase(C) {
+      for (let c = C; c && c !== HTMLElement; c = Object.getPrototypeOf(c)) if (isBase(c)) return c;
+      return undefined;
+    }
+
+    function resolve(C) {
+      const parent = isBase(C) ? ROOT : resolve(Object.getPrototypeOf(C));
+      const rt = Object.hasOwn(C, RUNTIME) ? C[RUNTIME] : undefined;
+      const cache = Object.hasOwn(C, CACHE) ? C[CACHE] : undefined;
+      if (cache && cache.parent === parent && cache.rt === rt) return cache.value;
+      const value = deepFreeze(deepMerge(deepMerge(parent, ownStatic(C)), rt ?? {}));
+      C[CACHE] = {parent, rt, value};
+      known.add(C);
+      return value;
+    }
+
+    /** Reflects scalar config keys listed in `configAttributes` onto the host; author attributes win. */
+    function syncConfigAttributes(el) {
+      const map = el.constructor.configAttributes ?? {};
+      const cfg = el.constructor.resolvedConfig;
+      for (const [key, attr] of Object.entries(map)) {
+        const cur = el.getAttribute(attr);
+        const mine = el[WRITTEN]?.[key];
+        if (cur !== null && cur !== mine) {
+          if (el[WRITTEN]) delete el[WRITTEN][key]; // the author set it: theirs from now on
+          continue;
+        }
+        const want = cfg[key];
+        if (want === undefined || want === null || typeof want === 'object') {
+          if (cur !== null) el.removeAttribute(attr);
+          if (el[WRITTEN]) delete el[WRITTEN][key];
+          continue;
+        }
+        const s = String(want);
+        if (cur !== s) el.setAttribute(attr, s);
+        (el[WRITTEN] ??= {})[key] = s;
+      }
+    }
+
+    const runtime = () => Promise.resolve().then(function () { return configRuntime; });
+
+    function withConfig(Base) {
+      return class Config extends Base {
+        static [IS_BASE] = true;
+
+        /** Each class declares only its own keys; resolvedConfig merges the chain. */
+        static config = {nameSpace: 'tb-'};
+
+        /** Scalar config keys that reflect to host attributes (attributes win per element). */
+        static configAttributes = {surface: 'data-surface', space: 'data-space'};
+
+        /** Merged along the prototype chain, deep-frozen, cached per class. */
+        static get resolvedConfig() {
+          return resolve(this);
+        }
+
+        /** Dynamic: a new subclass with `overrides` merged in; this class is untouched. */
+        static configure(overrides = {}) {
+          const Parent = this;
+          const Configured = class extends Parent {
+            static config = overrides;
+          };
+          Object.defineProperty(Configured, 'name', {value: `${Parent.name}Configured`});
+          return Configured;
+        }
+
+        /**
+         * Runtime layer on this class (reaches its subclasses). Takes effect synchronously;
+         * the returned promise resolves once connected elements are notified.
+         * Options: { replace: true } drops the previous runtime layer first.
+         */
+        static applyConfig(overrides, {replace = false} = {}) {
+          if (!isPlainObject(overrides)) throw new TypeError('applyConfig expects a plain object');
+          const ignored = NAME_KEYS.filter((k) => k in overrides);
+          const values = {...overrides};
+          ignored.forEach((k) => delete values[k]);
+
+          const before = new Map();
+          for (const el of connected) if (el instanceof this) before.set(el, el.constructor.resolvedConfig);
+
+          const prev = Object.hasOwn(this, RUNTIME) ? this[RUNTIME] : {};
+          this[RUNTIME] = mergeLayer(replace ? {} : prev, values);
+
+          return runtime().then((m) => m.afterApply(this, values, before, ignored));
+        }
+
+        /** Fetches JSON (URL) or takes an object, then applies it; see configRuntime.js. */
+        static loadConfig(source, options) {
+          return runtime().then((m) => m.loadConfig(this, source, options));
+        }
+
+        /** Resolved config for this element, with its own attributes on top. */
+        get config() {
+          const cfg = this.constructor.resolvedConfig;
+          const map = this.constructor.configAttributes ?? {};
+          let out = cfg;
+          for (const [key, attr] of Object.entries(map)) {
+            const v = this.getAttribute(attr);
+            if (v !== null && v !== cfg[key]) out = {...out, [key]: v};
+          }
+          return out === cfg ? cfg : Object.freeze(out);
+        }
+
+        /** Lazily attached ElementInternals. Components use this, never attachInternals(). */
+        get internals() {
+          return (this[INTERNALS] ??= this.attachInternals());
+        }
+
+        connectedCallback() {
+          super.connectedCallback?.();
+          connected.add(this);
+          syncConfigAttributes(this);
+        }
+
+        disconnectedCallback() {
+          super.disconnectedCallback?.();
+          connected.delete(this);
+        }
+      };
+    }
+
+    // The element is its own listener (`addEventListener(type, this)`): one handleEvent(event)
+    // calls the camelCase method for the type (click -> onClick, pointerdown -> onPointerDown).
+    // Native `el.onclick = fn` is a different, lowercase property and keeps working beside it.
+    // No bound functions to keep or remove.
+    // See README "Gestures".
+    //
+    //   class X extends withHandleEvent(HTMLElement) {
+    //     static events = ['click', {type: 'keydown', target: 'document'}];
+    //     onClick(event) {}
+    //     onKeyDown(event) {}
+    //   }
+    //
+    // Entries are a type or {type, target, passive, capture}. Passive is the default, so a
+    // handler cannot preventDefault(); pass `passive: false` when it must. `target` is
+    // 'document', 'window', a function returning the target, or omitted (the element).
+    // Each class adds its own `static events`; the lists of the whole class chain are used.
+
+    // Event types are single lowercase words, so a compound type needs its word breaks spelled out.
+    // Anything not listed gets its first letter capitalized; `my-event` becomes onMyEvent.
+    Object.fromEntries(
+      [
+        'pointerDown pointerUp pointerMove pointerCancel pointerEnter pointerLeave pointerOver pointerOut',
+        'mouseDown mouseUp mouseMove mouseEnter mouseLeave mouseOver mouseOut',
+        'touchStart touchEnd touchMove touchCancel',
+        'keyDown keyUp keyPress',
+        'dragStart dragEnd dragEnter dragLeave dragOver',
+        'focusIn focusOut',
+        'dblClick contextMenu hashChange popState visibilityChange beforeUnload',
+        'animationStart animationEnd transitionEnd',
+      ]
+        .join(' ')
+        .split(' ')
+        .map((name) => [name.toLowerCase(), name]),
+    );
+
+    /**
+     * @license
+     * Copyright (c) 2026 Mikhail Vazhenin
+     * SPDX-License-Identifier: MIT
+     */
+
+
+    const SHEETS = Symbol('tb.sheets');
+
+    /**
+     * Builds an element with the DOM API, so no markup string is ever parsed.
+     * Props are set as attributes (`true` sets an empty attribute, `false` or null skips it).
+     * Children are nodes or strings. Strings become text nodes.
+     */
+    function h(tag, props = {}, ...children) {
+      const el = document.createElement(tag);
+      for (const [name, value] of Object.entries(props ?? {})) {
+        if (value === false || value == null) continue;
+        el.setAttribute(name, value === true ? '' : String(value));
+      }
+      el.append(...children.flat());
+      return el;
+    }
+
+    /** Makes `old`'s attributes equal `next`'s, touching only the ones that differ. */
+    function syncAttributes(old, next) {
+      for (const {name} of [...old.attributes]) if (!next.hasAttribute(name)) old.removeAttribute(name);
+      for (const {name, value} of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+      syncLive(old, next);
+    }
+
+    /**
+     * Attributes only set the default state of a form control once the user has touched it, so a kept
+     * control also gets its live properties, and only when they differ. `checked` always follows the
+     * rendered attribute. `value` follows only when render() sets a value attribute (a controlled input),
+     * so uncontrolled typing, caret and selection are left alone. A selected option follows `selected`.
+     */
+    function syncLive(old, next) {
+      if (old instanceof HTMLInputElement) {
+        if ((old.type === 'checkbox' || old.type === 'radio') && old.checked !== next.hasAttribute('checked')) {
+          old.checked = next.hasAttribute('checked');
+        } else if (next.hasAttribute('value') && old.value !== next.value) old.value = next.value;
+      } else if (old instanceof HTMLTextAreaElement) {
+        if (next.value !== '' && old.value !== next.value) old.value = next.value;
+      } else if (old instanceof HTMLOptionElement) {
+        if (next.hasAttribute('selected') && !old.selected) old.selected = true;
+      }
+    }
+
+    /**
+     * Updates `parent`'s children in place to match `wanted`. A node at the same position with the
+     * same type and tag is kept: only its attributes, text and children that differ are changed, so
+     * focus, input state and listeners on it survive. Anything else is replaced. No keys, no virtual DOM.
+     */
+    function patch(parent, wanted) {
+      const old = [...parent.childNodes];
+      wanted.forEach((next, i) => {
+        const cur = old[i];
+        if (!cur) parent.append(next);
+        else if (cur.nodeType !== next.nodeType || cur.nodeName !== next.nodeName) cur.replaceWith(next);
+        else if (cur.nodeType === Node.ELEMENT_NODE) {
+          syncAttributes(cur, next);
+          patch(cur, [...next.childNodes]);
+        } else if (cur.data !== next.data) cur.data = next.data;
+      });
+      old.slice(wanted.length).forEach((n) => n.remove());
+    }
+
+    /** One constructable stylesheet per class, built once from its own `static styles`. */
+    function sheetsOf(C) {
+      if (!Object.hasOwn(C, SHEETS)) {
+        const styles = Object.hasOwn(C, 'styles') ? [C.styles].flat() : [];
+        C[SHEETS] = styles.map((s) => {
+          if (typeof s !== 'string') return s;
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(s);
+          return sheet;
+        });
+      }
+      return C[SHEETS];
+    }
+
+    /**
+     * Base for every component: registration, configuration (static config inherited
+     * down the class chain, configure(), runtime applyConfig/loadConfig), a shadow root with
+     * constructable stylesheets, and a small render loop. No framework, no build.
+     *
+     * - `static styles`: a CSS string or an array of them, adopted into the shadow root.
+     * - `render()`: returns a node, an array of nodes or a string. Build nodes with `h()`. A string is
+     *   text, never markup.
+     * - `render()` must build fresh nodes every time. A cached node that is already in the shadow root at
+     *   another index would be moved or emptied by the patch.
+     * - Updates patch the shadow tree in place: nodes that keep their position and tag stay (focus, input
+     *   state and listeners survive), only differing attributes and text change. Set listeners on the host
+     *   or in `firstUpdated()`, not on nodes built in `render()`.
+     * - `requestUpdate()`: renders again on the next microtask. `updateComplete` resolves after it.
+     */
+    class BaseElement extends withConfig(withRegister(HTMLElement)) {
+      #complete = Promise.resolve(true);
+      #pending = false;
+      #first = false;
+
+      constructor() {
+        super();
+        this.attachShadow({mode: 'open'});
+        const own = [];
+        // Parent styles first, so subclasses can override them.
+        for (let C = this.constructor; C && C !== HTMLElement; C = Object.getPrototypeOf(C)) own.unshift(...sheetsOf(C));
+        this.shadowRoot.adoptedStyleSheets = own;
+      }
+
+      get updateComplete() {
+        return this.#complete;
+      }
+
+      connectedCallback() {
+        super.connectedCallback?.();
+        this.requestUpdate();
+      }
+
+      requestUpdate() {
+        if (this.#pending) return;
+        this.#pending = true;
+        this.#complete = Promise.resolve().then(() => {
+          this.#pending = false;
+          this.#update();
+          return true;
+        });
+      }
+
+      #update() {
+        const wanted = [this.render()].flat().map((n) => (n instanceof Node ? n : document.createTextNode(String(n))));
+        patch(this.shadowRoot, wanted);
+        if (!this.#first) {
+          this.#first = true;
+          this.firstUpdated?.();
+        }
+      }
+
+      /** Override: the shadow root's content, built with `h()`. */
+      render() {
+        return h('slot');
+      }
+    }
+
+    /**
+     * Relative space model for component styles (tokens and levels live in ../space/space.css).
+     * - Font size is inherited, never reset, so components follow data-space and <tb-space>.
+     * - `size` is an optional step relative to the parent: 'smaller' | 'larger'.
+     *   Authors override it with data-space on the host (document styles beat :host).
+     * - Spacing comes from the em tokens, resolved at each element.
+     */
+    const STEPS = {
+      smaller: 'calc(1em / var(--tb-space-step, 1.2))',
+      larger: 'calc(1em * var(--tb-space-step, 1.2))',
+    };
+
+    const spaceModel = ({size} = {}) => {
+      const fontSize = STEPS[size] ? `font-size: ${STEPS[size]};` : '';
+      return `
+    box-sizing: border-box;
+    ${fontSize}
+    padding: var(--tb-padding, 0em);
+    margin: var(--tb-margin, 0em);
+    line-height: var(--tb-line-height, inherit);
+    border-radius: var(--tb-border-radius, 0em);
+    outline-width: var(--tb-outline-width, 0em);
+    border-width: var(--tb-border-width, 0em);
+  `;
+    };
+
+    const colorModel = () => {
+      return `
+    background-color: var(--tb-background-color, inherit);
+    color: var(--tb-font-color, inherit);
+    border-color: var(--tb-border-color, inherit);
+    outline-color: var(--tb-outline-color, inherit);
+    box-shadow: var(--tb-box-shadow, inherit);
+  `;
+    };
+
+    /**
+     * @license
+     * Copyright (c) 2026 Mikhail Vazhenin
+     * SPDX-License-Identifier: MIT
+     */
+
+    const ROWS = new WeakMap(); // parent -> Map(key -> node)
+
+    /**
+     * Keeps `parent`'s children in step with `items`, one node per key, touching only what changed.
+     * - `key(item)`: a unique, stable key (an id).
+     * - `create(item)`: builds the node for a new key. Called once per key.
+     * - `update(node, item)`: optional. Called for every kept key, so write only values that differ.
+     * Nodes whose key left are removed, new keys are added, kept nodes stay in the DOM (focus, input
+     * state and listeners survive) and are moved only when the order changed. Removing 1 of 1,000 items
+     * is 1 DOM record. `parent` must hold only this list's nodes. Duplicate keys are not supported.
+     * Returns the Map of key -> node.
+     */
+    function syncList(parent, items, {key, create, update}) {
+      const old = ROWS.get(parent) ?? new Map();
+      const rows = new Map();
+      for (const item of items) {
+        const k = key(item);
+        let node = old.get(k);
+        if (node) update?.(node, item);
+        else node = create(item);
+        rows.set(k, node);
+      }
+      for (const [k, node] of old) if (!rows.has(k)) node.remove();
+      let cursor = parent.firstChild;
+      for (const node of rows.values()) {
+        if (node === cursor) cursor = cursor.nextSibling;
+        else parent.insertBefore(node, cursor);
+      }
+      ROWS.set(parent, rows);
+      return rows;
+    }
+
+    /**
+     * @license
+     * Copyright (c) 2026 Mikhail Vazhenin
+     * SPDX-License-Identifier: MIT
+     */
+
+
+    /**
+     * Slots are rendered only when the host has a child for them, so a plain card or button carries
+     * few shadow nodes. One shared observer re-renders a host when a direct child is added or removed,
+     * or when a slot attribute changes. `watchSlots(host)` runs in connectedCallback.
+     */
+    const slotWatcher = new MutationObserver((records) => {
+      for (const r of records) (r.type === 'attributes' ? r.target.parentElement : r.target)?.requestUpdate?.();
+    });
+    const watchSlots = (host) => {
+      slotWatcher.observe(host, {childList: true, attributes: true, attributeFilter: ['slot'], subtree: true});
+    };
+    const slotNames = (host) => new Set([...host.children].map((c) => c.getAttribute('slot') ?? ''));
+    const CARD_SLOTS = ['top-left', 'top', 'top-right', 'left', '', 'right', 'bottom-left', 'bottom', 'bottom-right'];
+
+    /**
+     * A nine-slot card. One layout primitive for tiles: a thumbnail, a short name, actions.
+     *
+     * @slot - The center of the card
+     * @slot top-left, top, top-right, left, right, bottom-left, bottom, bottom-right
+     * @csspart root - The grid that holds the slots
+     */
+    class CardElement extends BaseElement {
+      static styles = `
+    :host,
+    [data-root],
+    ::slotted(*) {
+      ${spaceModel()}
+      ${colorModel()}
+    }
+    :host {
+      display: block;
+    }
+  `;
+      static tagName = 'card';
+
+      connectedCallback() {
+        super.connectedCallback();
+        watchSlots(this);
+      }
+
+      /** The default slot always renders (it also takes text). Named slots render when a child uses them. */
+      render() {
+        const used = slotNames(this);
+        return h(
+          'div',
+          {'data-root': true, part: 'root'},
+          CARD_SLOTS.filter((name) => !name || used.has(name)).map((name) => h('slot', {name: name || null})),
+        );
+      }
+    }
+
+    /**
+     * A button. The look comes from the theme tokens: a pill, a 1px border, the accent on
+     * hover, focus and press. data-surface="glass" on the host gives the glass surface.
+     * Size comes from the space model (one step above its context).
+     *
+     * @slot - The label
+     * @slot icon - An icon before the label
+     * @csspart button - The inner button
+     */
+    class ButtonElement extends BaseElement {
+      static styles = `
+    :host {
+      ${spaceModel({size: 'larger'})}
+      ${colorModel()}
+      display: inline-block;
+      padding: 0;
+      border: 0;
+      background: none;
+      --tb-border-radius: 999px;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4em;
+      box-sizing: border-box;
+      width: 100%;
+      padding: 0.45em 1em;
+      border: 1px solid var(--tb-border-color, currentColor);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--tb-font-color, inherit);
+      font: inherit;
+      cursor: pointer;
+    }
+    button {
+      transition: box-shadow 300ms ease;
+      /* No native tap box: the press glow shows the tap in the pill shape. */
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Hover only where the device hovers: touch keeps :hover on the last tapped button. */
+    @media (hover: hover) {
+      button:hover {
+        box-shadow: var(--tb-hover-shadow, none);
+        color: var(--tb-accent-color, var(--tb-hover-color, inherit));
+        border-color: var(--tb-accent-color, var(--tb-hover-border-color, currentColor));
+      }
+    }
+    button:active {
+      transition-duration: 0s; /* press shows at once, then fades out */
+      box-shadow: var(--tb-active-shadow, none);
+      background: var(--tb-hover-background, transparent);
+    }
+    /* An open trigger looks pressed. aria-expanded is set on the <tb-button> host by the author;
+       the inner button never gets it, so the rule reads the host attribute. */
+    :host([aria-expanded='true']:not([disabled])) button {
+      box-shadow: var(--tb-active-shadow, none);
+      background: var(--tb-hover-background, transparent);
+    }
+    :host([aria-expanded='true']:not([disabled])) button,
+    button:active,
+    button:focus-visible {
+      color: var(--tb-accent-color, var(--tb-hover-color, inherit));
+      border-color: var(--tb-accent-color, var(--tb-hover-border-color, currentColor));
+    }
+    /* Selected: the theme look of button[aria-pressed='true']. aria-pressed is set on the host by
+       the author; render() forwards it to the inner button for assistive tech. */
+    :host([aria-pressed='true']:not([disabled])) button {
+      background: color-mix(in srgb, var(--tb-background-color, transparent), var(--tb-outline-color, currentColor) 16%);
+      border-color: var(--tb-outline-color, currentColor);
+      box-shadow: inset 0 0 0 1px var(--tb-outline-color, currentColor);
+    }
+    @media (hover: hover) {
+      :host([aria-pressed='true']:not([disabled])) button:hover {
+        background: color-mix(in srgb, var(--tb-background-color, transparent), var(--tb-outline-color, currentColor) 24%);
+        border-color: var(--tb-outline-color, currentColor);
+        box-shadow: inset 0 0 0 1px var(--tb-outline-color, currentColor);
+      }
+    }
+    button:focus-visible,
+    :host([aria-expanded='true']:not([disabled])) button:focus-visible {
+      outline: 2px solid var(--tb-outline-color, currentColor);
+      outline-offset: 2px;
+      box-shadow: var(--tb-focus-shadow, none);
+    }
+    /* The icon slot glows with the control, the text does not. Dark gets a faint halo; light has
+       none (--tb-icon-filter stays none). Zero specificity: one outer class can override it. */
+    button {
+      --tb-icon-filter: none;
+    }
+    @container style(--tb-scheme: dark) {
+      button {
+        --tb-icon-filter: drop-shadow(0 0 0.2em var(--tb-icon-halo));
+      }
+    }
+    ::slotted([slot='icon']) {
+      transition:
+        color 300ms ease,
+        filter 300ms ease;
+    }
+    @media (hover: hover) {
+      button:hover ::slotted([slot='icon']) {
+        color: var(--tb-icon-on, inherit);
+      }
+    }
+    button:active ::slotted([slot='icon']),
+    button:focus-visible ::slotted([slot='icon']),
+    :host([aria-expanded='true']:not([disabled])) ::slotted([slot='icon']) {
+      color: var(--tb-icon-on, inherit);
+      filter: var(--tb-icon-filter);
+      transition-duration: 0s;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button,
+      ::slotted([slot='icon']) {
+        transition: none;
+      }
+    }
+    :host([data-surface='glass']) button {
+      border-color: transparent;
+    }
+    :host([disabled]) button {
+      box-shadow: none;
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  `;
+      static tagName = 'button';
+
+      static get observedAttributes() {
+        return ['disabled', 'aria-pressed'];
+      }
+
+      attributeChangedCallback() {
+        this.requestUpdate();
+      }
+
+      connectedCallback() {
+        super.connectedCallback();
+        watchSlots(this);
+      }
+
+      /** The icon slot renders only when an icon child is there. */
+      render() {
+        const icon = slotNames(this).has('icon') ? [h('slot', {name: 'icon'})] : [];
+        const props = {part: 'button', type: 'button', disabled: this.hasAttribute('disabled')};
+        const pressed = this.getAttribute('aria-pressed');
+        if (pressed !== null) props['aria-pressed'] = pressed;
+        return h('button', props, icon, h('slot'));
+      }
+    }
+
+    // Runtime half of the configuration pattern. Loaded with import() the first time
+    // applyConfig() or loadConfig() runs, so static-only components never pay for it.
+
+    const get = (obj, path) => path.reduce((o, k) => (o == null ? undefined : o[k]), obj);
+    const same = (a, b) => a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
+    /** Leaf paths that differ between two resolved configs, e.g. ['labels.ok', 'surface']. */
+    function diffPaths(a = {}, b = {}, prefix = []) {
+      const out = [];
+      for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        const p = [...prefix, key];
+        if (isPlainObject(a[key]) && isPlainObject(b[key])) out.push(...diffPaths(a[key], b[key], p));
+        else if (!same(a[key], b[key])) out.push(p.join('.'));
+      }
+      return out;
+    }
+
+    /** Leaf paths in an override object (null leaves included). */
+    function leafPaths(obj, prefix = []) {
+      return Object.keys(obj).flatMap((k) =>
+        isPlainObject(obj[k]) && Object.keys(obj[k]).length ? leafPaths(obj[k], [...prefix, k]) : [[...prefix, k]],
+      );
+    }
+
+    /** Static-only config of a class (no runtime layers): what the code declares. */
+    function declared(C) {
+      const chain = [];
+      for (let c = C; c; c = Object.getPrototypeOf(c)) {
+        chain.unshift(c);
+        if (isBase(c)) break;
+      }
+      return chain.reduce((acc, c) => mergeDeclared(acc, ownStatic(c)), {});
+    }
+    const mergeDeclared = (a, b) => {
+      const out = {...a};
+      for (const [k, v] of Object.entries(b)) out[k] = isPlainObject(v) && isPlainObject(out[k]) ? mergeDeclared(out[k], v) : v;
+      return out;
+    };
+
+    const label = (C) => customElements.getName?.(C) ?? C.name ?? 'component';
+
+    /** Warns about keys no class in the chain declares (shallowest missing level only). */
+    const BLOCKED = new Set(['__proto__', 'constructor', 'prototype']);
+
+    function warnUnknown(C, values) {
+      const decl = declared(C);
+      for (const key of Object.keys(C.configAttributes ?? {})) if (!(key in decl)) decl[key] = undefined; // declared by the base
+      const walk = (obj, d, prefix) => {
+        for (const k of Object.keys(obj)) {
+          const p = [...prefix, k];
+          if (BLOCKED.has(k)) {
+            console.warn(`[tb config] ${label(C)}: key "${p.join('.')}" ignored (reserved)`);
+            continue;
+          }
+          if (!d || !(k in d)) console.warn(`[tb config] ${label(C)}: unknown key "${p.join('.')}" (not declared in the class chain; kept)`);
+          else if (isPlainObject(obj[k]) && isPlainObject(d[k])) walk(obj[k], d[k], p);
+        }
+      };
+      walk(values, decl, []);
+    }
+
+    /** Logs when a value applied on C is shadowed by a closer class that declares the key. */
+    function logShadowed(C, values) {
+      const paths = leafPaths(values).filter((p) => get(values, p) !== null);
+      for (const K of known) {
+        if (K === C || !(K.prototype instanceof C)) continue;
+        const mine = K.resolvedConfig;
+        for (const p of paths) {
+          if (!same(get(mine, p), get(C.resolvedConfig, p))) {
+            console.info(`[tb config] "${p.join('.')}" applied on ${label(C)} is shadowed in ${label(K)} (closest class wins)`);
+          }
+        }
+      }
+    }
+
+    /** Called by applyConfig() after the runtime layer is updated. */
+    function afterApply(C, values, before, ignored) {
+      if (ignored.length) {
+        console.warn(`[tb config] ${label(C)}: ${ignored.join(', ')} ignored at runtime (the tag is already defined)`);
+      }
+      warnUnknown(C, values);
+      logShadowed(C, values);
+
+      const all = new Set();
+      for (const [el, old] of before) {
+        const changed = diffPaths(old, el.constructor.resolvedConfig);
+        if (!changed.length) continue;
+        changed.forEach((p) => all.add(p));
+        syncConfigAttributes(el);
+        el.configChangedCallback?.(changed);
+        el.requestUpdate?.();
+        el.dispatchEvent(new CustomEvent('tb-config-changed', {bubbles: true, composed: true, detail: {changed}}));
+      }
+      return {changed: [...all]};
+    }
+
+    const TAG = /^[a-z][a-z0-9._]*-[a-z0-9._-]*$/;
+    const isTagMap = (data) => {
+      const keys = Object.keys(data);
+      return keys.length > 0 && keys.every((k) => k === '*' || TAG.test(k));
+    };
+
+    // Hold each CustomStateSet: WebKit drops states when its wrapper object is collected.
+    const stateSets = new WeakMap();
+    const statesOf = (el) => {
+      if (!stateSets.has(el)) stateSets.set(el, el.internals.states);
+      return stateSets.get(el);
+    };
+
+    function setConfiguring(C, on) {
+      for (const el of connected) {
+        if (!(el instanceof C)) continue;
+        try {
+          if (on) statesOf(el).add('configuring');
+          else statesOf(el).delete('configuring');
+        } catch {
+          // No CustomStateSet (or internals taken): the state is a progressive enhancement.
+        }
+      }
+    }
+
+    /**
+     * Applies runtime config from a URL (fetched JSON) or an object.
+     * - Plain config: applied to C.
+     * - Tag map: { "*": {...}, "gx-check": {...} } — "*" goes to the base (found by walking
+     *   the prototype chain), each tag to customElements.get(tag); a tag not defined yet
+     *   gets its part when it registers (customElements.whenDefined).
+     * Resolves true on success; on failure warns, keeps the current values, resolves false.
+     */
+    async function loadConfig(C, source, {replace = false} = {}) {
+      setConfiguring(C, true);
+      try {
+        let data = source;
+        if (typeof source === 'string' || source instanceof URL) {
+          const res = await fetch(source);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = await res.json();
+        }
+        if (!isPlainObject(data)) throw new Error('config must be a JSON object');
+
+        if (!isTagMap(data)) {
+          await C.applyConfig(data, {replace});
+          return true;
+        }
+        const jobs = [];
+        if (data['*']) jobs.push(findBase(C).applyConfig(data['*'], {replace}));
+        for (const [tag, values] of Object.entries(data)) {
+          if (tag === '*') continue;
+          const K = customElements.get(tag);
+          if (K?.applyConfig) {
+            jobs.push(K.applyConfig(values, {replace}));
+          } else if (K) {
+            console.warn(`[tb config] <${tag}> is not a configurable component; skipped`);
+          } else {
+            console.info(`[tb config] <${tag}> is not defined yet; its config applies when it registers`);
+            customElements.whenDefined(tag).then((D) => (D ?? customElements.get(tag)).applyConfig?.(values, {replace}));
+          }
+        }
+        await Promise.all(jobs);
+        return true;
+      } catch (err) {
+        console.warn(`[tb config] loadConfig failed (${err.message}); keeping current values`);
+        return false;
+      } finally {
+        setConfiguring(C, false);
+      }
+    }
+
+    var configRuntime = /*#__PURE__*/Object.freeze({
+        __proto__: null,
+        afterApply: afterApply,
+        diffPaths: diffPaths,
+        loadConfig: loadConfig
+    });
+
+    exports.BaseElement = BaseElement;
+    exports.ButtonElement = ButtonElement;
+    exports.CardElement = CardElement;
+    exports.h = h;
+    exports.syncList = syncList;
+    exports.withConfig = withConfig;
+    exports.withRegister = withRegister;
+
+    return exports;
+
+})({});
+</script>
+<script type="module">
+tbComponents.ButtonElement.register();
+const LEVELS = [['xx-small', 0.6], ['x-small', 0.75], ['small', 0.889], ['medium', 1], ['large', 1.2], ['x-large', 1.5], ['xx-large', 2], ['xxx-large', 3]];
+const W = 1000, H = 400, L = 50, R = 30, T = 30, B = 40;
+const NS = 'http://www.w3.org/2000/svg';
+const box = document.getElementById('curve');
+const add = (tag, attrs, parent) => {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  parent.append(n);
+  return n;
+};
+const draw = () => {
+  // The viewer's default font size: the browser setting and zoom move the whole curve.
+  const base = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const max = base * 3;
+  const min = base / 2; // the axis starts at half the default: a line chart needs no zero baseline
+  const inset = 30; // room left of the first point for its button, clear of the axis labels
+  // Progressive scale: each gap is wider than the one before, so the big buttons get room.
+  const gaps = LEVELS.slice(1).map((_, i) => 1 + i * 0.1);
+  const stops = gaps.reduce((acc, g) => [...acc, acc.at(-1) + g], [0]);
+  const x = (i) => L + inset + (stops[i] / stops.at(-1)) * (W - L - inset - R);
+  const y = (px) => H - B - ((px - min) / (max - min)) * (H - T - B);
+  box.replaceChildren();
+  const svg = add('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Browser font-size keywords, xx-small ${(base * 0.6).toFixed(1)} px to xxx-large ${max} px`}, box);
+  const grid = add('g', {class: 'grid'}, svg);
+  for (const k of [0.5, 1, 2, 3]) {
+    add('line', {x1: L, x2: W - R + 30, y1: y(base * k), y2: y(base * k)}, grid);
+    add('text', {x: L - 10, y: y(base * k) + 5, 'text-anchor': 'end'}, grid).textContent = Math.round(base * k);
+  }
+  add('text', {x: L - 10, y: T - 12, 'text-anchor': 'end'}, svg).textContent = 'px';
+  const pts = LEVELS.map(([, r], i) => [x(i), y(base * r)]);
+  add('polyline', {class: 'line', points: pts.map((p) => p.join(',')).join(' ')}, svg);
+  LEVELS.forEach(([name, r], i) => {
+    const [cx, cy] = pts[i];
+    const px = Math.round(base * r * 10) / 10;
+    add('title', {}, add('circle', {class: 'dot', cx, cy, r: name === 'medium' ? 7 : 5}, svg)).textContent = `${name}: ${px} px`;
+    add('text', {x: cx, y: H - B + 26, 'text-anchor': 'middle'}, svg).textContent = name;
+    // The two ends stay points only: the smallest is too small to read, the largest too big for the slide.
+    if (i === 0 || i === LEVELS.length - 1) return;
+    const b = document.createElement('tb-button');
+    // Alternate sides of the curve, so neighbors never crowd; the largest goes below, under the title.
+    b.className = `level ${i % 2 ? 'below' : 'above'}`;
+    b.dataset.surface = 'glass';
+    b.dataset.space = name;
+    b.title = `${name}: ${px} px`;
+    b.textContent = 'Buy';
+    b.style.left = `${(cx / W) * 100}%`;
+    b.style.top = `${(cy / H) * 100}%`;
+    box.append(b);
+  });
+  add('text', {x: pts[3][0] - 10, y: pts[3][1] - 14, 'text-anchor': 'end'}, svg).textContent = 'default';
+};
+draw();
+addEventListener('resize', draw);
+</script>
+
+# Browsers size text on a curve
+
+Space follows the same curve. Text and spacing grow together.
+
+<div class="curve" id="curve"></div>

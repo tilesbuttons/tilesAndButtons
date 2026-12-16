@@ -1,15 +1,7 @@
 import {expect} from '@esm-bundle/chai';
 import {emulateMedia} from '@web/test-runner-commands';
-import {loadCss, os, nest, cleanup, contrast} from './helpers.js';
+import {loadCss, os, nest, cleanup, contrast, parseColor} from './helpers.js';
 
-/** Parse rgb()/rgba()/color(srgb …) into [r, g, b, a] with r,g,b in 0–255. */
-export function parseColor(str) {
-  const srgb = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/.exec(str);
-  if (srgb) return [+srgb[1] * 255, +srgb[2] * 255, +srgb[3] * 255, srgb[4] === undefined ? 1 : +srgb[4]];
-  const rgb = /rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:,? \/? ?([\d.]+))?\)/.exec(str);
-  if (rgb) return [+rgb[1], +rgb[2], +rgb[3], rgb[4] === undefined ? 1 : +rgb[4]];
-  throw new Error(`unparsed color: ${str}`);
-}
 const toRgb = ([r, g, b]) => `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 /** All colors inside a gradient string. */
 const stops = (gradient) => gradient.match(/color\(srgb [^)]+\)|rgba?\([^)]+\)/g) ?? [];

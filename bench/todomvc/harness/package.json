@@ -1,0 +1,14 @@
+{
+  "name": "todomvc-bench-harness",
+  "private": true,
+  "type": "module",
+  "description": "Measures any TodoMVC build the same way (size, Lighthouse, runtime steps). See README.md.",
+  "scripts": {
+    "bench": "node run.mjs --all",
+    "selftest": "node run.mjs fixture fixture"
+  },
+  "devDependencies": {
+    "lighthouse": "12.8.2",
+    "playwright": "1.65.1"
+  }
+}

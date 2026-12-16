@@ -1,3 +1,5 @@
+Using an agent? Read [AGENTS.md](AGENTS.md).
+
 # tilesAndButtons
 
 Themeable web components for tile-based pages and decks. Plain CSS and native custom elements. No build step to use them, no framework.
@@ -6,7 +8,7 @@ Themeable web components for tile-based pages and decks. Plain CSS and native cu
 |---------|--------------|-----|
 | [`theme/`](theme/README.md) | Color tokens that follow the viewer's OS setting, an `inverse` theme and a `<tb-theme>` control | `@tilesbuttons/theme` |
 | [`components/`](components/README.md) | Buttons and the swipe gesture | `@tilesbuttons/components` |
-| [`space/`](space/README.md) | A spacing scale in `rem` | `@tilesbuttons/space` |
+| [`space/`](space/README.md) | A relative space model (`data-space` levels and steps, spacing tokens in `em`) and a `<tb-space>` control | `@tilesbuttons/space` |
 
 ## Quick start
 
@@ -15,6 +17,31 @@ npm i @tilesbuttons/theme @tilesbuttons/components
 ```
 
 Then load the theme CSS and the components script on your page. Each package README has the exact lines.
+
+## No-build setup
+
+A page needs no bundler. Copy this head into a folder that has `node_modules` from the command above.
+
+```html
+<link rel="stylesheet" href="./node_modules/@tilesbuttons/theme/theme.css">
+<script type="importmap">
+{"imports": {"@tilesbuttons/components/": "./node_modules/@tilesbuttons/components/"}}
+</script>
+<link rel="modulepreload" href="./node_modules/@tilesbuttons/components/withHandleEvent.js">
+<script type="module">
+import {withHandleEvent} from '@tilesbuttons/components/withHandleEvent.js';
+</script>
+```
+
+The theme CSS is linked by path. CSS can't go through an import map.
+
+The import map covers the components package. Import single files with the `.js` name.
+
+`modulepreload` lists the modules the page uses, so the browser fetches them in parallel. Add one line per module. Without it the browser finds them one import at a time.
+
+To skip `node_modules`, use a CDN that serves npm files. Replace `./node_modules/` with `https://cdn.jsdelivr.net/npm/` and pin a version. For example `@tilesbuttons/components@0.1.0/withHandleEvent.js`. Check the version on npm first.
+
+The TodoMVC bench app uses this setup. See [`bench/todomvc/tilesandbuttons/index.html`](bench/todomvc/tilesandbuttons/index.html).
 
 ## Demo
 
@@ -39,9 +66,3 @@ Philosophy decks live in `decks/<name>/` and are built with [tilesDeck](https://
 node bin/build.js ../tilesAndButtons/decks/theming ../tilesAndButtons/decks/theming/dist --title "Theming"
 node bin/serve.js ../tilesAndButtons/decks/theming/dist 8080
 ```
-
-## How this repo is synced
-
-This repo is a snapshot of the maintainers' main repository. A sync script copies the `tilesAndButtons` folder here, so the history starts fresh and the full history stays upstream.
-
-Pull requests are welcome here. We apply them upstream and the next sync brings them back.

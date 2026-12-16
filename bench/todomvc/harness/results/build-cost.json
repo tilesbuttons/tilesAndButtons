@@ -1,0 +1,26 @@
+{
+  "note": "Recorded numbers, not re-measured by the harness. Computed from the Claude Code run logs of the 2026-11-29 builds with the de-duplicating parser (cost.mjs in the tilesDeck bench). The raw run logs are not kept in this repository, so this file is the source of these numbers.",
+  "model": "Sonnet",
+  "date": "2026-11-29",
+  "runs": {
+    "tilesandbuttons": {
+      "billedCostUsd": [0.64, 0.67],
+      "medianBilledCostUsd": 0.66,
+      "outputTokens": [25700, 25500],
+      "endContextTokens": [82000, 81000],
+      "firstTryHarnessPass": "1 of 3"
+    },
+    "react": {
+      "billedCostUsd": [0.73, 0.55],
+      "medianBilledCostUsd": 0.64,
+      "outputTokens": [25400, 21700],
+      "endContextTokens": [70000, 71000],
+      "firstTryHarnessPass": "3 of 3"
+    }
+  },
+  "notes": [
+    "Cost is a tie: median 0.66 vs 0.64 USD, two cost runs each.",
+    "tilesAndButtons reads its own docs and package source (about 6k tokens of context); React spends most of its cost in browser-check loops.",
+    "End context of the first runs was 82k and 81k vs 70k and 71k tokens."
+  ]
+}

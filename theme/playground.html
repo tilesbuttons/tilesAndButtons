@@ -32,6 +32,9 @@
       <h1>Theme playground</h1>
       <tb-theme></tb-theme>
     </header>
+    <section id="compact-demo" style="padding: 0.75rem; margin-block: 1rem; background: var(--tb-surface, transparent); color: var(--tb-font-color)">
+      <p>Compact mode: icon buttons, themes this panel only. <tb-theme compact for="compact-demo"></tb-theme></p>
+    </section>
     <p>Page theme: pick Auto / Light / Dark above, or switch your OS mode while on Auto. Every box shows its
       <code>data-theme</code> → resolved scheme. <strong>Click a box</strong> to cycle it: none → auto → light → dark → inverse.</p>
 
@@ -62,6 +65,41 @@
       <div class="box" data-theme="light"><div class="box" data-theme="inverse"><button>Inverse</button></div></div>
     </div>
 
+    <h2 id="form-controls">Native form controls follow the theme (Tab for the focus ring)</h2>
+    <p>Plain <code>input</code>, <code>select</code>, <code>textarea</code> and <code>button</code>. No wrapper components, no classes.</p>
+    <div class="grid">
+      <div class="box" data-theme="light"><form class="form" onsubmit="return false">
+          <p><label>Name <input type="text" value="Ada" /></label></p>
+          <p><label>Search <input type="search" placeholder="Search" /></label></p>
+          <p><label>Count <input type="number" value="3" /></label></p>
+          <p><label>Kind <select><option>One</option><option>Two</option></select></label></p>
+          <p><label>Note <textarea rows="2" placeholder="Note"></textarea></label></p>
+          <p><label><input type="checkbox" checked /> Checked</label> <label><input type="checkbox" /> Off</label></p>
+          <p><label><input type="radio" name="r1" checked /> A</label> <label><input type="radio" name="r1" /> B</label></p>
+          <p><input type="text" value="Disabled" disabled /> <button>Button</button> <button disabled>Off</button></p>
+        </form></div>
+      <div class="box" data-theme="dark"><form class="form" onsubmit="return false">
+          <p><label>Name <input type="text" value="Ada" /></label></p>
+          <p><label>Search <input type="search" placeholder="Search" /></label></p>
+          <p><label>Count <input type="number" value="3" /></label></p>
+          <p><label>Kind <select><option>One</option><option>Two</option></select></label></p>
+          <p><label>Note <textarea rows="2" placeholder="Note"></textarea></label></p>
+          <p><label><input type="checkbox" checked /> Checked</label> <label><input type="checkbox" /> Off</label></p>
+          <p><label><input type="radio" name="r2" checked /> A</label> <label><input type="radio" name="r2" /> B</label></p>
+          <p><input type="text" value="Disabled" disabled /> <button>Button</button> <button disabled>Off</button></p>
+        </form></div>
+      <div class="box" data-theme="light"><div class="box" data-theme="inverse"><form class="form" onsubmit="return false">
+          <p><label>Name <input type="text" value="Ada" /></label></p>
+          <p><label>Search <input type="search" placeholder="Search" /></label></p>
+          <p><label>Count <input type="number" value="3" /></label></p>
+          <p><label>Kind <select><option>One</option><option>Two</option></select></label></p>
+          <p><label>Note <textarea rows="2" placeholder="Note"></textarea></label></p>
+          <p><label><input type="checkbox" checked /> Checked</label> <label><input type="checkbox" /> Off</label></p>
+          <p><label><input type="radio" name="r3" checked /> A</label> <label><input type="radio" name="r3" /> B</label></p>
+          <p><input type="text" value="Disabled" disabled /> <button>Button</button> <button disabled>Off</button></p>
+        </form></div></div>
+    </div>
+
     <h2>Glass: tint follows the theme, inverse flips it</h2>
     <div class="showcase">
       <div class="box" data-surface="glass"></div>
@@ -83,7 +121,7 @@
       };
       document.addEventListener('click', (e) => {
         const box = e.target.closest('.box');
-        if (!box || e.target.closest('button')) return;
+        if (!box || e.target.closest("button, input, select, textarea, label")) return;
         e.stopPropagation();
         const next = CYCLE[(CYCLE.indexOf(box.getAttribute('data-theme')) + 1) % CYCLE.length];
         next === null ? box.removeAttribute('data-theme') : box.setAttribute('data-theme', next);

@@ -1,6 +1,6 @@
 import {expect} from '@esm-bundle/chai';
 import {swipe} from '../swipe.js';
-import {drag, pointer} from './gesture_helpers.js';
+import {drag, pointer, sleep} from './gesture_helpers.js';
 
 describe('swipe(): direction detection', () => {
   let box;
@@ -34,7 +34,7 @@ describe('swipe(): direction detection', () => {
   }
 
   it('ignores a move below the distance threshold', async () => {
-    await drag(box, [100, 100], [130, 100]);
+    await drag(box, [100, 100], [115, 100]);
     expect(seen).to.have.length(0);
   });
 
@@ -98,7 +98,7 @@ describe('swipe(): direction detection', () => {
     } finally {
       delete document.addEventListener;
     }
-    expect(added.map((a) => a.type)).to.deep.equal(['pointerdown', 'pointerup', 'pointercancel']);
+    expect(added.map((a) => a.type)).to.deep.equal(['pointerdown', 'pointermove', 'pointerup', 'pointercancel']);
     expect(added.every((a) => a.options.passive === true)).to.equal(true);
     await drag(box, [100, 100], [200, 100]);
     expect(got).to.have.length(1);
@@ -107,3 +107,69 @@ describe('swipe(): direction detection', () => {
     expect(got).to.have.length(1);
   });
 });
+
+describe('swipe(): distance or velocity, axis lock', () => {
+  let box;
+  let seen;
+  let stop;
+  beforeEach(() => {
+    box = document.createElement('div');
+    document.body.append(box);
+    seen = [];
+    stop = swipe(box, (d) => seen.push(d));
+  });
+  afterEach(() => {
+    stop();
+    box.remove();
+  });
+
+  it('accepts a slow long swipe', async () => {
+    pointer(box, 'pointerdown', 100, 400);
+    await sleep(300);
+    pointer(box, 'pointermove', 100, 350);
+    await sleep(300);
+    pointer(box, 'pointerup', 100, 300);
+    expect(seen.map((d) => d.direction)).to.deep.equal(['up']);
+  });
+
+  it('accepts a short fast flick, but not a short slow drag', async () => {
+    await drag(box, [100, 300], [100, 272]); // 28 px in about 0 ms
+    expect(seen.map((d) => d.direction)).to.deep.equal(['up']);
+    await drag(box, [100, 300], [100, 280], {wait: 200}); // 20 px in 200 ms
+    expect(seen).to.have.length(1);
+  });
+
+  it('a flick must still travel the flick distance', async () => {
+    await drag(box, [100, 300], [100, 290]);
+    expect(seen).to.have.length(0);
+  });
+
+  it('the vertical threshold follows the viewport height, within its limits', async () => {
+    // innerHeight is whatever the test browser has; the needed distance is between 30 and 50
+    const need = Math.min(50, Math.max(30, innerHeight * 0.05));
+    await drag(box, [100, 300], [100, 300 - (need + 1)], {wait: 150});
+    expect(seen).to.have.length(1);
+    await drag(box, [100, 300], [100, 300 - (need - 3)], {wait: 150});
+    expect(seen).to.have.length(1);
+  });
+
+  it('horizontal keeps its 50 px distance', async () => {
+    await drag(box, [100, 100], [65, 100], {wait: 150});
+    expect(seen).to.have.length(0);
+    await drag(box, [100, 100], [45, 100], {wait: 150});
+    expect(seen.map((d) => d.direction)).to.deep.equal(['left']);
+  });
+
+  it('ignores a diagonal even when fast', async () => {
+    await drag(box, [100, 100], [160, 150]);
+    expect(seen).to.have.length(0);
+  });
+
+  it('locks the axis after a few pixels: a vertical start that ends sideways is no swipe', async () => {
+    pointer(box, 'pointerdown', 100, 100);
+    pointer(box, 'pointermove', 100, 112);
+    pointer(box, 'pointerup', 190, 118);
+    expect(seen).to.have.length(0);
+  });
+});
+

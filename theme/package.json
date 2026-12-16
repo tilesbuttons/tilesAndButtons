@@ -1,6 +1,6 @@
 {
   "name": "@tilesbuttons/theme",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Color theme tokens (light, dark, auto, inverse) and the <tb-theme> control for web pages. No build step.",
   "license": "MIT",
   "author": "Mikhail Vazhenin",
@@ -44,7 +44,8 @@
     "design-tokens"
   ],
   "scripts": {
-    "test": "wtr",
+    "test": "npm run test:node && wtr",
+    "test:node": "node --test test/node-import.test.mjs",
     "serve": "npx --yes http-server . -p 8090 -c-1"
   },
   "devDependencies": {

@@ -8,6 +8,12 @@
  *   nearest themed ancestor always wins and inverse can nest.
  */
 
+/* The glow state of one control; it must not reach children (a glass panel inside a button). */
+@property --tb-glow-state {
+  syntax: '*';
+  inherits: false;
+}
+
 @property --tb-scheme {
   syntax: 'light | dark';
   inherits: true;
@@ -19,11 +25,43 @@
   --tb-font-color: light-dark(#1b1f24, #e8eaed);
   --tb-background-color: light-dark(#fafafa, #111418);
   --tb-border-color: light-dark(#c9ced6, #3a414b);
+  /* Borders of controls (buttons, pills, fields): 3:1 against the surface, plain and glass. */
+  --tb-control-border-color: light-dark(#6b7280, #9aa3b0);
   --tb-hover-color: light-dark(#1b1f24, #e8eaed);
-  --tb-hover-background: light-dark(#eef0f3, #1d2228);
+  /* Hover tint: a step of the font color into the background. Pressed is one more step. */
+  --tb-hover-background: color-mix(in srgb, var(--tb-background-color), var(--tb-font-color) 12%);
   --tb-hover-border-color: light-dark(#1b1f24, #e8eaed);
   --tb-outline-color: light-dark(#2f6fde, #7aa7ff);
   --tb-glow-color: light-dark(#00a37a, #00ffaa);
+  /* Glow and halo for focus, hover and press. Each color is transparent in the other scheme, so
+     one box-shadow value follows the resolved scheme: a green glow in dark, a crisp halo ring in
+     light. Focus is full, hover is softer, press is stronger than hover. */
+  --tb-focus-halo: light-dark(color-mix(in srgb, var(--tb-outline-color) 30%, transparent), transparent);
+  /* Dark glow: a crisp ring, a soft tight layer and a faint wide one, so it stays clean over the
+     button's own drop shadow. */
+  --tb-glow-ring: light-dark(transparent, color-mix(in srgb, var(--tb-glow-color) 85%, transparent));
+  --tb-glow-soft: light-dark(transparent, color-mix(in srgb, var(--tb-glow-color) 45%, transparent));
+  --tb-glow-wide: light-dark(transparent, color-mix(in srgb, var(--tb-glow-color) 16%, transparent));
+  --tb-focus-shadow:
+    0 0 0 0.2em var(--tb-focus-halo),
+    0 0 0 1px var(--tb-glow-ring),
+    0 0 0.35em var(--tb-glow-soft),
+    0 0 0.9em var(--tb-glow-wide);
+  --tb-hover-halo: light-dark(color-mix(in srgb, var(--tb-outline-color) 20%, transparent), transparent);
+  --tb-hover-shadow:
+    0 0 0 0.2em var(--tb-hover-halo),
+    0 0 0 1px color-mix(in srgb, var(--tb-glow-ring) 60%, transparent),
+    0 0 0.5em color-mix(in srgb, var(--tb-glow-soft) 60%, transparent);
+  --tb-active-halo: light-dark(color-mix(in srgb, var(--tb-outline-color) 40%, transparent), transparent);
+  --tb-active-shadow:
+    0 0 0 0.2em var(--tb-active-halo),
+    0 0 0 1px var(--tb-glow-ring),
+    0 0 0.35em var(--tb-glow-soft),
+    0 0 0.9em var(--tb-glow-wide);
+  /* Icons inside a control glow with it; its text does not (readability). In light the icon takes
+     the control's color and has no halo. */
+  --tb-icon-on: light-dark(currentColor, color-mix(in srgb, var(--tb-glow-color) 55%, var(--tb-font-color)));
+  --tb-icon-halo: light-dark(transparent, color-mix(in srgb, var(--tb-glow-color) 20%, transparent));
   --tb-glass-opacity: 60%;
   --tb-glass-blur: 12px;
 }
@@ -94,30 +132,136 @@
     var(--tb-gloss-base) 52%,
     color-mix(in srgb, var(--tb-gloss-base), black 8%) 100%
   );
-  border: var(--tb-border-width) solid var(--tb-border-color);
+  border: var(--tb-border-width) solid var(--tb-control-border-color);
   border-radius: var(--tb-border-radius);
   box-shadow:
-    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.18)),
-    0 1px 2px rgb(0 0 0 / 0.18);
+    var(
+      --tb-gloss-shadow,
+      inset 0 1px 0 light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.18)),
+      0 1px 2px rgb(0 0 0 / 0.18)
+    ),
+    var(--tb-glow-state, 0 0 0 0 transparent);
 }
 
-:where([data-theme]) button:hover {
-  --tb-gloss-base: var(--tb-hover-background);
+/*
+ * States, one set for every control (README: States).
+ * - hover: a tint step and a stronger border; pressed: one more step.
+ * - focus-visible: a 2px ring in --tb-outline-color, 2px off the control.
+ * - selected (aria-pressed, aria-selected, aria-current): accent tint plus a 1px ring.
+ * - disabled: muted, default cursor, no hover.
+ * Rules sit in :where() so an app can override them with one class.
+ */
+/* Hover rules sit in (hover: hover): touch keeps :hover on the last tapped control until the
+   next tap, so a tap would leave it looking hovered. Press and focus are unconditional. */
+@media (hover: hover) {
+  :where([data-theme]) button:hover:where(:not(:disabled)) {
+    --tb-gloss-base: var(--tb-hover-background);
+    color: var(--tb-hover-color);
+    border-color: var(--tb-hover-border-color);
+  }
+}
+
+:where([data-theme]) button:active:where(:not(:disabled)) {
+  --tb-gloss-base: color-mix(in srgb, var(--tb-hover-background), var(--tb-font-color) 10%);
+}
+
+/* An open trigger (aria-expanded="true") looks pressed, like a native menu button. Always, not
+   only where hover exists. Its glow is set with the other glow rules below. */
+:where([data-theme]) button[aria-expanded='true']:where(:not(:disabled)) {
+  --tb-gloss-base: color-mix(in srgb, var(--tb-hover-background), var(--tb-font-color) 10%);
   color: var(--tb-hover-color);
   border-color: var(--tb-hover-border-color);
 }
 
-:where([data-theme]) button:active {
-  --tb-gloss-base: color-mix(in srgb, var(--tb-hover-background), var(--tb-font-color) 10%);
-}
-
-/* Glow focus ring; the outline stays for forced-colors and high-contrast users. */
-:where([data-theme]) button:focus-visible {
+:where([data-theme]) :where(a[href], button, input, select, textarea, summary):focus-visible,
+.pill:focus-visible {
   outline: 2px solid var(--tb-outline-color);
   outline-offset: 2px;
+}
+
+:where([data-theme]) button[aria-pressed='true'],
+:where([data-theme]) button[aria-selected='true'],
+:where([data-theme]) button[aria-current] {
+  --tb-gloss-base: color-mix(in srgb, var(--tb-background-color), var(--tb-outline-color) 16%);
+  border-color: var(--tb-outline-color);
   box-shadow:
-    0 0 0.4em var(--tb-glow-color),
-    0 0 1em var(--tb-glow-color);
+    inset 0 0 0 1px var(--tb-outline-color),
+    var(--tb-glow-state, 0 0 0 0 transparent);
+}
+
+@media (hover: hover) {
+  :where([data-theme]) button[aria-pressed='true']:hover:where(:not(:disabled)),
+  :where([data-theme]) button[aria-selected='true']:hover:where(:not(:disabled)),
+  :where([data-theme]) button[aria-current]:hover:where(:not(:disabled)) {
+    --tb-gloss-base: color-mix(in srgb, var(--tb-background-color), var(--tb-outline-color) 24%);
+    border-color: var(--tb-outline-color);
+  }
+}
+
+:where([data-theme]) :where(button, input, select, textarea):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Links: the accent on hover (underlined, so it is not color alone) and on press. Hover only
+   where a device hovers, so a tap does not leave it stuck; zero specificity, so one class wins. */
+@media (hover: hover) {
+  :where([data-theme] a[href]:not(.pill)):where(:hover) {
+    color: var(--tb-outline-color);
+    text-decoration: underline;
+  }
+}
+
+:where([data-theme] a[href]:not(.pill)):where(:active) {
+  color: color-mix(in srgb, var(--tb-outline-color), var(--tb-font-color) 35%);
+}
+
+/* Text fields and selects: a control border, a stronger one on hover, the accent on focus. */
+:where([data-theme]) :where(textarea, select, input:not([type]), input:is([type='text'], [type='search'], [type='email'], [type='url'], [type='tel'], [type='password'], [type='number'])) {
+  color: var(--tb-font-color);
+  background-color: var(--tb-background-color);
+  border: 1px solid var(--tb-control-border-color);
+  border-radius: var(--tb-border-radius, 0.25em);
+  padding: 0.25em 0.5em;
+  /* Native fields default to a 13px system font; take the page's, so a field matches its text. */
+  font: inherit;
+}
+
+:where([data-theme]) textarea {
+  resize: vertical;
+}
+
+/* A placeholder is muted text, still readable: the font color 30% into the background. */
+:where([data-theme]) :where(textarea, input)::placeholder {
+  color: color-mix(in srgb, var(--tb-font-color), var(--tb-background-color) 30%);
+  opacity: 1;
+}
+
+:where([data-theme]) :where(textarea, select, input):hover:where(:not(:disabled)) {
+  border-color: var(--tb-hover-border-color);
+}
+
+:where([data-theme]) :where(textarea, select, input):focus-visible {
+  border-color: var(--tb-outline-color);
+}
+
+/* Checkboxes and radios keep the native shape; the accent fills them when checked,
+   and a halo shows hover and press. */
+:where([data-theme]) :where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--tb-outline-color);
+  cursor: pointer;
+}
+
+:where([data-theme]) :where(input[type='checkbox'], input[type='radio']):disabled {
+  cursor: default;
+}
+
+:where([data-theme]) :where(input[type='checkbox'], input[type='radio']):hover:where(:not(:disabled)) {
+  box-shadow: 0 0 0 0.25em color-mix(in srgb, var(--tb-outline-color) 20%, transparent);
+}
+
+:where([data-theme]) :where(input[type='checkbox'], input[type='radio']):active:where(:not(:disabled)) {
+  box-shadow: 0 0 0 0.25em color-mix(in srgb, var(--tb-outline-color) 35%, transparent);
 }
 
 /*
@@ -139,7 +283,8 @@
   border-radius: var(--tb-border-radius, 0.5em);
   box-shadow:
     inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.12)),
-    0 0.5em 2em rgb(0 0 0 / 0.12);
+    0 0.5em 2em rgb(0 0 0 / 0.12),
+    var(--tb-glow-state, 0 0 0 0 transparent);
 }
 
 /* Viewers who ask for more contrast or less transparency get a solid surface.
@@ -177,28 +322,261 @@
   gap: 0.4em;
   padding: 0.45em 1em;
   color: var(--tb-font-color);
-  border: 1px solid var(--tb-border-color);
+  border: 1px solid var(--tb-control-border-color);
   border-radius: 999px;
   font: inherit;
   text-decoration: none;
   cursor: pointer;
 }
 
-.pill:hover,
-.pill:focus-visible {
+/*
+ * Tones: the look of a state, set by an attribute (data-tone) on a block. The class says what the
+ * block is (.pill, .status), the attribute says how it reads. Each tone is one color token, so a
+ * consumer changes a tone once. --tb-on-tone is the text color on a filled tone.
+ */
+:root {
+  --tb-tone-accent: light-dark(#2457b8, #7aa7ff);
+  --tb-tone-success: light-dark(#17703f, #5ad28f);
+  --tb-tone-warning: light-dark(#8a5300, #f0b84a);
+  --tb-tone-danger: light-dark(#b42318, #ff8a80);
+  --tb-on-tone: light-dark(#ffffff, #111418);
+  --tb-media-ratio: 16 / 9;
+}
+
+[data-tone='accent'] { --tb-tone: var(--tb-tone-accent); }
+[data-tone='success'] { --tb-tone: var(--tb-tone-success); }
+[data-tone='warning'] { --tb-tone: var(--tb-tone-warning); }
+[data-tone='danger'] { --tb-tone: var(--tb-tone-danger); }
+
+/* Status pill: not clickable. A tinted fill and a border in the tone, text in the page color. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.15em 0.8em;
+  line-height: 1.2;
+  border: 1px solid var(--tb-tone, var(--tb-control-border-color));
+  border-radius: 999px;
+  color: var(--tb-font-color);
+  background-color: color-mix(in srgb, var(--tb-tone, var(--tb-font-color)) 16%, var(--tb-background-color));
+  cursor: default;
+  user-select: none;
+}
+
+/* Media slot: the top area of a card or tile for an image, a video or an icon. */
+.media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  aspect-ratio: var(--tb-media-ratio);
+  border-radius: var(--tb-border-radius);
   color: var(--tb-outline-color);
+  background-color: color-mix(in srgb, var(--tb-font-color) 6%, transparent);
 }
 
-.pill:focus-visible {
-  outline: 2px solid var(--tb-outline-color);
-  outline-offset: 2px;
+.media > :is(img, video) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-/* A flat pill, unless it is glass: no gloss, no glow. */
+.media > svg {
+  height: 45%;
+  width: auto;
+  max-width: 100%;
+}
+
+/* A flat pill, unless it is glass: no gloss, no shadow of its own (the gloss shadow of a button is
+   switched off by its token, so the shadow itself stays free for the glow and for one class to
+   override). A plain link has no shadow of its own either. Both show the glow state. */
 .pill:not([data-surface='glass'], .glass) {
+  --tb-gloss-shadow: 0 0 0 0 transparent;
   background-color: transparent;
   background-image: none;
-  box-shadow: none;
+}
+
+:where(.pill:not([data-surface='glass'], .glass)) {
+  box-shadow: var(--tb-glow-state, none);
+}
+
+/* Primary action: a filled pill. Use data-tone="accent" on a button or link with class pill.
+   It sits after the flat pill rule, so its fill wins. */
+.pill[data-tone='accent'] {
+  --tb-gloss-shadow: 0 0 0 0 transparent;
+  color: var(--tb-on-tone);
+  background-color: var(--tb-tone);
+  background-image: none;
+  border-color: var(--tb-tone);
+}
+
+/* The generic pill states recolor the text to the accent. On a filled pill that would hide it, so
+   the text stays on-tone and the state shows as a light overlay. Hover only where the device hovers. */
+.pill[data-tone='accent']:is(:active, :focus-visible, [aria-pressed='true'], [aria-expanded='true']):where(:not(:disabled, [aria-disabled='true'])) {
+  color: var(--tb-on-tone);
+  border-color: var(--tb-tone);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--tb-on-tone) 16%, transparent),
+    color-mix(in srgb, var(--tb-on-tone) 16%, transparent)
+  );
+}
+
+@media (hover: hover) {
+  .pill[data-tone='accent']:hover:where(:not(:disabled, [aria-disabled='true'])) {
+    color: var(--tb-on-tone);
+    border-color: var(--tb-tone);
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--tb-on-tone) 16%, transparent),
+      color-mix(in srgb, var(--tb-on-tone) 16%, transparent)
+    );
+  }
+}
+
+:where(a[href]:not(.pill)) {
+  box-shadow: var(--tb-glow-state, none);
+}
+
+/* Hover and press: the accent border and text, a tint of the accent behind. The tint is a
+   gradient layer, so it also sits on a glass pill. Hover only where the device hovers. */
+.pill:focus-visible {
+  color: var(--tb-outline-color);
+  border-color: var(--tb-outline-color);
+}
+
+@media (hover: hover) {
+  .pill:hover:where(:not(:disabled, [aria-disabled='true'])) {
+    color: var(--tb-outline-color);
+    border-color: var(--tb-outline-color);
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--tb-outline-color) 10%, transparent),
+      color-mix(in srgb, var(--tb-outline-color) 10%, transparent)
+    );
+  }
+}
+
+.pill:active:where(:not(:disabled, [aria-disabled='true'])),
+.pill[aria-expanded='true']:where(:not(:disabled, [aria-disabled='true'])) {
+  color: var(--tb-outline-color);
+  border-color: var(--tb-outline-color);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--tb-outline-color) 22%, transparent),
+    color-mix(in srgb, var(--tb-outline-color) 22%, transparent)
+  );
+}
+
+.pill[aria-pressed='true'],
+.pill[aria-selected='true'],
+.pill[aria-current] {
+  color: var(--tb-font-color);
+  border-color: var(--tb-outline-color);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--tb-outline-color) 16%, transparent),
+    color-mix(in srgb, var(--tb-outline-color) 16%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 1px var(--tb-outline-color),
+    var(--tb-glow-state, 0 0 0 0 transparent);
+}
+
+/*
+ * Glow: the same shadow on buttons, pills and links, from tokens. The rules below only set
+ * --tb-glow-state; every box-shadow above ends with it, so a selected control keeps its 1px ring
+ * under the glow. All of them sit in :where() (zero specificity), so one class overrides the
+ * glow, and order decides: hover, press, then focus last, so focus plus hover shows the focus
+ * look. Hover is soft, press is stronger, focus-visible is full and sits with the outline ring.
+ * Plain text links keep their own hover. Disabled controls get none.
+ */
+@media (hover: hover) {
+  :where(:is(button, .pill):not(:disabled, [aria-disabled='true']):hover) {
+    --tb-glow-state: var(--tb-hover-shadow);
+  }
+}
+
+:where(:is(button, .pill):not(:disabled, [aria-disabled='true']):active) {
+  --tb-glow-state: var(--tb-active-shadow);
+}
+
+:where(:is(button, .pill)[aria-expanded='true']:not(:disabled, [aria-disabled='true'])) {
+  --tb-glow-state: var(--tb-active-shadow);
+}
+
+/* Last, so keyboard focus on an open trigger still shows the focus look. */
+:where(:is(button, a[href], .pill):focus-visible) {
+  --tb-glow-state: var(--tb-focus-shadow);
+}
+
+/*
+ * Icons in controls: svg, aria-hidden children, [slot='icon'] and .icon inside a button or pill
+ * take --tb-icon-on; press, focus-visible and open also get a faint drop-shadow halo (dark only:
+ * in light the filter stays none). Hover recolors only, and only where hover exists. Text never
+ * gets a filter or text-shadow. The states only set custom properties on the control itself, and
+ * every control resets them at rest, so a nested or ancestor control in another state never leaks
+ * a halo into an icon at rest. Zero specificity, so one class (`.x svg { filter: none }`)
+ * overrides it.
+ */
+:where(button, .pill) {
+  --tb-icon-color: currentcolor;
+  --tb-icon-filter: none;
+  --tb-icon-fade: 300ms;
+  --tb-icon-halo-filter: none;
+}
+
+@container style(--tb-scheme: dark) {
+  :where(button, .pill) {
+    --tb-icon-halo-filter: drop-shadow(0 0 0.2em var(--tb-icon-halo));
+  }
+}
+
+:where(:is(button, .pill) :is(svg, [aria-hidden='true'], [slot='icon'], .icon)) {
+  color: var(--tb-icon-color);
+  filter: var(--tb-icon-filter);
+  transition:
+    color var(--tb-icon-fade) ease,
+    filter var(--tb-icon-fade) ease;
+}
+
+@media (hover: hover) {
+  :where(:is(button, .pill):not(:disabled, [aria-disabled='true']):hover) {
+    --tb-icon-color: var(--tb-icon-on);
+  }
+}
+
+:where(
+  :is(button, .pill):not(:disabled, [aria-disabled='true']):active,
+  :is(button, .pill)[aria-expanded='true']:not(:disabled, [aria-disabled='true']),
+  :is(button, .pill):focus-visible
+) {
+  --tb-icon-color: var(--tb-icon-on);
+  --tb-icon-filter: var(--tb-icon-halo-filter);
+  --tb-icon-fade: 0s;
+}
+
+/* No native tap box on Android: the press glow already shows the tap, in the control's own shape. */
+:where(a[href], button, .pill, summary, [role='button']) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, .pill) {
+  transition: box-shadow 300ms ease;
+}
+
+/* Press shows at once and fades out slowly: a quick tap on touch lifts about 100ms after
+   :active starts, so a fade-in would never be seen. */
+:where(button, .pill):active {
+  transition-duration: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, .pill),
+  :where(:is(button, .pill) :is(svg, [aria-hidden='true'], [slot='icon'], .icon)) {
+    transition: none;
+  }
+}
+
+.pill:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* A row of pills: wraps, centered, with pill-shaped ends. Pair with class="glass" for a frosted bar. */

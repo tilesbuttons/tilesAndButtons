@@ -1,5 +1,5 @@
 // Adds a bubbling `swipe` event (detail: {direction, dx, dy}) to an element.
-// See README "Gestures". Options: `static swipe = {distance, time, dominance, mouse, filter}`.
+// See README "Gestures". Options: `static swipe = {distance, ratio, minDistance, time, velocity, flick, lock, dominance, mouse, filter}`.
 //
 // Alone, the element listens for itself. Composed with withHandleEvent (in either order),
 // the pointer events arrive through its handleEvent, together with the element's other events.
@@ -33,13 +33,16 @@ export function withSwipeGesture(Base) {
       for (const type of SWIPE_EVENTS) this.removeEventListener(type, this.#tracker);
     }
 
-    onpointerdown(e) {
+    onPointerDown(e) {
       this.#tracker?.down(e);
     }
-    onpointerup(e) {
+    onPointerMove(e) {
+      this.#tracker?.move(e);
+    }
+    onPointerUp(e) {
       this.#tracker?.up(e);
     }
-    onpointercancel() {
+    onPointerCancel() {
       this.#tracker?.cancel();
     }
   };

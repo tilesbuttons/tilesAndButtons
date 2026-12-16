@@ -25,7 +25,7 @@ export default [
   },
   {
     // Node: configs and build scripts.
-    files: ['eslint.config.js', '**/*.config.{js,mjs}', '**/rollup.config.js', 'decks/**/*.mjs'],
+    files: ['eslint.config.js', '**/*.config.{js,mjs}', '**/rollup.config.js', 'decks/**/*.mjs', 'bench/**/*.mjs'],
     languageOptions: {globals: {...globals.node}},
   },
   {

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="TodoMVC built with tilesAndButtons: native Custom Elements, no build step." />
+    <title>TodoMVC: tilesAndButtons</title>
+    <link rel="stylesheet" href="node_modules/@tilesbuttons/theme/theme.css" />
+    <link rel="stylesheet" href="todo.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@tilesbuttons/components/": "./node_modules/@tilesbuttons/components/"
+        }
+      }
+    </script>
+    <link rel="modulepreload" href="todo-app.js" />
+    <link rel="modulepreload" href="store.js" />
+    <link rel="modulepreload" href="node_modules/@tilesbuttons/components/withRegister.js" />
+    <link rel="modulepreload" href="node_modules/@tilesbuttons/components/withHandleEvent.js" />
+    <script type="module" src="todo-app.js"></script>
+  </head>
+  <body>
+    <todo-app>
+      <section class="todoapp">
+        <header class="header">
+          <h1>todos</h1>
+          <input class="new-todo" placeholder="What needs to be done?" aria-label="New todo" autofocus />
+        </header>
+        <section class="main" hidden>
+          <input id="toggle-all" class="toggle-all" type="checkbox" />
+          <label for="toggle-all">Mark all as complete</label>
+          <ul class="todo-list"></ul>
+        </section>
+        <footer class="footer" hidden>
+          <span class="todo-count"><strong>0</strong> items left</span>
+          <ul class="filters">
+            <li><a data-filter="all" class="selected" href="#/">All</a></li>
+            <li><a data-filter="active" href="#/active">Active</a></li>
+            <li><a data-filter="completed" href="#/completed">Completed</a></li>
+          </ul>
+          <button class="clear-completed" hidden>Clear completed</button>
+        </footer>
+      </section>
+      <template>
+        <li>
+          <div class="view">
+            <input class="toggle" type="checkbox" aria-label="Completed" />
+            <label></label>
+            <button class="destroy" aria-label="Delete"></button>
+          </div>
+          <input class="edit" aria-label="Edit todo" />
+        </li>
+      </template>
+    </todo-app>
+    <footer class="info">
+      <p>Double-click to edit a todo</p>
+      <p>Built with <a href="https://github.com/tilesbuttons/tilesAndButtons">tilesAndButtons</a></p>
+      <p>Part of <a href="https://todomvc.com">TodoMVC</a></p>
+    </footer>
+  </body>
+</html>

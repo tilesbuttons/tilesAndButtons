@@ -1,19 +1,19 @@
 import {expect} from '@esm-bundle/chai';
-import {withHandleEvent} from '../withHandleEvent.js';
+import {withHandleEvent, handlerName} from '../withHandleEvent.js';
 import {spyListeners} from './gesture_helpers.js';
 
 let n = 0;
 const tag = () => `he-test-${++n}`;
 
 describe('withHandleEvent', () => {
-  it('routes events through handleEvent to on<type> methods, element as listener', () => {
+  it('routes events through handleEvent to camelCase on<Type> methods, element as listener', () => {
     const calls = [];
     class X extends withHandleEvent(HTMLElement) {
       static events = ['click', 'keydown'];
-      onclick() {
+      onClick() {
         calls.push('click');
       }
-      onkeydown(e) {
+      onKeyDown(e) {
         calls.push(e.type);
       }
     }
@@ -47,7 +47,7 @@ describe('withHandleEvent', () => {
     let clicks = 0;
     class X extends withHandleEvent(HTMLElement) {
       static events = ['click', {type: 'focusin', capture: true}];
-      onclick() {
+      onClick() {
         clicks++;
       }
     }
@@ -95,13 +95,13 @@ describe('withHandleEvent', () => {
     const calls = [];
     class A extends withHandleEvent(HTMLElement) {
       static events = ['click'];
-      onclick() {
+      onClick() {
         calls.push('a');
       }
     }
     class B extends A {
       static events = ['dblclick'];
-      ondblclick() {
+      onDblClick() {
         calls.push('b');
       }
     }
@@ -112,5 +112,42 @@ describe('withHandleEvent', () => {
     el.dispatchEvent(new MouseEvent('dblclick'));
     expect(calls).to.deep.equal(['a', 'b']);
     el.remove();
+  });
+
+  it('built-in el.onclick still works next to the mixin onClick', () => {
+    const calls = [];
+    class X extends withHandleEvent(HTMLElement) {
+      static events = ['click'];
+      onClick() {
+        calls.push('mixin');
+      }
+    }
+    customElements.define(tag(), X);
+    const el = new X();
+    document.body.append(el);
+    el.onclick = () => calls.push('native');
+    el.click();
+    expect(calls).to.have.members(['mixin', 'native']);
+    expect(calls.length).to.equal(2);
+    el.onclick = null; // the mixin does not own the property
+    el.click();
+    expect(calls.length).to.equal(3);
+    el.remove();
+  });
+
+  it('maps event types to camelCase names', () => {
+    const names = {
+      click: 'onClick',
+      keydown: 'onKeyDown',
+      pointerdown: 'onPointerDown',
+      pointercancel: 'onPointerCancel',
+      dblclick: 'onDblClick',
+      focusout: 'onFocusOut',
+      hashchange: 'onHashChange',
+      change: 'onChange',
+      submit: 'onSubmit',
+      'tb-config-changed': 'onTbConfigChanged',
+    };
+    for (const [type, name] of Object.entries(names)) expect(handlerName(type)).to.equal(name);
   });
 });

@@ -116,10 +116,11 @@ describe('theme.css', () => {
     for (const scheme of ['light', 'dark']) {
       it(`${scheme}: .pill is a flat round button with a 1px token border`, () => {
         const s = getComputedStyle(pill(scheme));
-        expect(s.borderTopWidth).to.equal('1px');
+        expect(parseFloat(s.borderTopWidth), '1px (Firefox here rounds to 0.8)').to.be.within(0.7, 1);
         expect(parseFloat(s.borderTopLeftRadius)).to.be.at.least(100);
         expect(s.backgroundImage).to.equal('none');
-        expect(s.boxShadow).to.equal('none');
+        // No visible shadow: 'none', or transparent layers (the glow state at rest).
+        expect(s.boxShadow.replace(/rgba\(0, 0, 0, 0\) 0px 0px 0px 0px(, )?/g, '') || 'none').to.equal('none');
         expect(contrast(s.color, getComputedStyle(nest(scheme)).backgroundColor)).to.be.at.least(4.5);
       });
     }

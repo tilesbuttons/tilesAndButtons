@@ -32,30 +32,38 @@ const store = {
   },
 };
 
-const template = document.createElement('template');
-template.innerHTML = `
+// Built on first use, so importing this file needs no DOM.
+let template;
+const getTemplate = () => {
+  if (template) return template;
+  template = document.createElement('template');
+  template.innerHTML = `
   <style>
-    :host { display: inline-block; }
+    :host { display: inline-flex; }
     :host([hidden]) { display: none; }
-    [part='group'] { display: inline-flex; align-items: center; gap: 0.25em; padding: 0.25em; border: 1px solid var(--tb-border-color, currentColor); border-radius: 999px; }
-    button { font: inherit; color: var(--tb-font-color, inherit); background: transparent; border: 0; border-radius: 999px; padding: 0.25em 0.75em; cursor: pointer; }
-    button:hover:not(:disabled) { background: var(--tb-hover-background, #8884); }
+    [part='group'] { box-sizing: border-box; flex: 1; min-width: 0; display: inline-flex; align-items: stretch; gap: var(--tb-gap, 0.25em); padding: 0.25em; border: 1px solid var(--tb-control-border-color, var(--tb-border-color, currentColor)); border-radius: 999px; }
+    button { display: inline-flex; align-items: center; justify-content: center; line-height: 1; font: inherit; color: var(--tb-font-color, inherit); background: transparent; border: 0; border-radius: 999px; padding: 0.25em 0.75em; cursor: pointer; }
+    button:hover:not(:disabled) { background: var(--tb-hover-background, #8884); box-shadow: inset 0 0 0 1px var(--tb-hover-border-color, currentColor); }
+    button:active:not(:disabled) { background: color-mix(in srgb, var(--tb-font-color, currentColor) 22%, transparent); }
     button:focus-visible { outline: 2px solid var(--tb-outline-color, Highlight); outline-offset: 2px; }
     button:disabled { opacity: 0.4; cursor: default; }
-    output { min-width: 6em; text-align: center; }
+    output { min-width: 6em; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
   </style>
   <div part="group" role="group" aria-label="Text size">
     <button part="decrease" type="button" data-step="-1" aria-label="Smaller">A&minus;</button>
     <output part="value" aria-live="polite"></output>
     <button part="increase" type="button" data-step="1" aria-label="Larger">A+</button>
   </div>`;
+  return template;
+};
 
-export class SpaceElement extends HTMLElement {
+// Without a DOM (Node, SSR) the class still exists but is never defined.
+export class SpaceElement extends (globalThis.HTMLElement ?? class {}) {
   static observedAttributes = ['value'];
 
   constructor() {
     super();
-    this.attachShadow({mode: 'open'}).append(template.content.cloneNode(true));
+    this.attachShadow({mode: 'open'}).append(getTemplate().content.cloneNode(true));
     this.shadowRoot.addEventListener('click', this);
   }
 
@@ -126,4 +134,4 @@ export class SpaceElement extends HTMLElement {
   }
 }
 
-if (!customElements.get('tb-space')) customElements.define('tb-space', SpaceElement);
+if (typeof customElements !== 'undefined' && !customElements.get('tb-space')) customElements.define('tb-space', SpaceElement);

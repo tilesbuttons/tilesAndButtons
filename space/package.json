@@ -1,17 +1,51 @@
 {
   "name": "@tilesbuttons/space",
   "version": "0.1.0",
-  "private": true,
   "description": "Relative space model (data-space levels and steps, em tokens) and the <tb-space> control",
+  "license": "MIT",
   "type": "module",
   "main": "space.js",
+  "exports": {
+    ".": "./space.js",
+    "./space.js": "./space.js",
+    "./space.css": "./space.css",
+    "./no-flash.js": "./no-flash.js",
+    "./package.json": "./package.json"
+  },
   "files": [
     "space.js",
     "space.css",
     "no-flash.js"
   ],
+  "sideEffects": [
+    "./space.js",
+    "./space.css"
+  ],
+  "homepage": "https://github.com/tilesbuttons/tilesAndButtons/tree/main/space#readme",
+  "bugs": {
+    "url": "https://github.com/tilesbuttons/tilesAndButtons/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tilesbuttons/tilesAndButtons.git",
+    "directory": "space"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": false
+  },
+  "keywords": [
+    "spacing",
+    "em",
+    "relative-units",
+    "font-size",
+    "css-custom-properties",
+    "web-components",
+    "design-tokens"
+  ],
   "scripts": {
-    "test": "wtr",
+    "test": "npm run test:node && wtr",
+    "test:node": "node --test test/node-import.test.mjs",
     "serve": "npx --yes http-server . -p 8090 -c-1"
   },
   "author": "Mikhail Vazhenin",

@@ -1,5 +1,5 @@
 ---
-tile: 0-3
+tile: 0-4
 title: How it works
 ---
 
@@ -15,6 +15,5 @@ title: How it works
 ```
 
 - `data-space` sets the font size; `data-space-model="relative"` applies the tokens.
-- **Levels** `xx-small` … `xxx-large`: 0.6 … 3 × `1rem`, parent ignored.
-- **Steps**: ÷ / × `--tb-space-step` (1.2); `larger` in `larger` = 1.44×.
-- **Tokens** in `em` (`--tb-padding`, `--tb-gap`, `--tb-border-radius`, …); `--tb-line-height` stays unitless.
+
+- **Levels** and **steps** set the size; **tokens** in `em` follow it.

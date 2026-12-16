@@ -2,23 +2,51 @@
 
 The relative space model for tilesAndButtons: one attribute sizes a subtree, and text and spacing scale together because every spacing token is in `em`. Includes a `<tb-space>` control. No build step, no dependencies.
 
+## Install
+
+```
+npm i @tilesbuttons/space
+```
+
+From npm the files are in `node_modules/@tilesbuttons/space/`. Source and docs: https://github.com/tilesbuttons/tilesAndButtons/tree/main/space
+
+Or load them from a CDN:
+
+```
+https://cdn.jsdelivr.net/npm/@tilesbuttons/space@0.1/space.css
+https://cdn.jsdelivr.net/npm/@tilesbuttons/space@0.1/space.js
+```
+
 ## Use
+
+The stylesheet alone does the sizing: `data-space` and `data-space-model="relative"` work with `space.css` and nothing else.
 
 ```html
 <head>
-  <!-- 1. No-flash snippet: inline, before stylesheets (contents of no-flash.js) -->
-  <script>try{var s=localStorage.getItem('tb-space');if(/^(xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large)$/.test(s))document.documentElement.setAttribute('data-space',s)}catch(e){}</script>
-  <!-- 2. Tokens and rules -->
-  <link rel="stylesheet" href="space/space.css" />
-  <!-- 3. The control (defines <tb-space>) -->
-  <script type="module" src="space/space.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tilesbuttons/space@0.1/space.css" />
 </head>
 <body>
-  <tb-space></tb-space>
   <article data-space-model="relative" data-space="large">
     Larger text, and padding, gaps, radius and borders to match.
     <aside data-space-model="relative" data-space="smaller">One step smaller than the article.</aside>
   </article>
+</body>
+```
+
+### Optional: the `<tb-space>` control
+
+`space.js` only defines `<tb-space>`, the A- / A+ buttons. Skip it if viewers don't need to resize the page. The no-flash snippet (contents of `no-flash.js`) only matters with the control: it applies the stored size before first paint.
+
+```html
+<head>
+  <!-- Optional, only with <tb-space>: inline, before stylesheets -->
+  <script>try{var s=localStorage.getItem('tb-space');if(/^(xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large)$/.test(s))document.documentElement.setAttribute('data-space',s)}catch(e){}</script>
+  <link rel="stylesheet" href="space/space.css" />
+  <!-- Optional: defines <tb-space> -->
+  <script type="module" src="space/space.js"></script>
+</head>
+<body>
+  <tb-space></tb-space>
 </body>
 ```
 
@@ -48,7 +76,7 @@ All in `em` (resolved at each element, so they follow that element's font size) 
 | `--tb-line-height` | `1.4` (unitless; keep it unitless) | `line-height` (also set on `:root`) |
 | `--tb-space-step` | `1.2` | ratio for `smaller` / `larger` |
 
-`data-space` only sets the font size; add `data-space-model="relative"` where an element should also apply the spacing tokens. Override any token on any element; children inherit the token and resolve it at their own size.
+`data-space` only sets the font size; add `data-space-model="relative"` where an element should also apply the spacing tokens. Override any token on any element; children inherit the token and resolve it at their own size. Set them per page or per component, for example `.card { --tb-padding: 1.4em; --tb-gap: 0.6em; }`.
 
 ## `<tb-space>`
 
@@ -79,6 +107,7 @@ set "BROWSERS=chromium" && npm test
 ```
 
 Border and outline widths are compared within one device pixel: browsers snap them (Firefox at 125% display scaling draws a 2px border as 1.6px).
+
 ## Releasing
 
 Releases are made from the maintainers' main repository. Open a PR here. Maintainers handle changesets and versions.

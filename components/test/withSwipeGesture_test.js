@@ -47,7 +47,7 @@ for (const [name, make] of Object.entries(variants)) {
     }
 
     it('ignores short, multi-pointer and mouse gestures', async () => {
-      await drag(el, [100, 100], [120, 100]);
+      await drag(el, [100, 100], [110, 100]);
       pointer(el, 'pointerdown', 100, 100);
       pointer(el, 'pointerdown', 100, 100, {pointerId: 2, isPrimary: false});
       pointer(el, 'pointerup', 200, 100);
@@ -59,7 +59,7 @@ for (const [name, make] of Object.entries(variants)) {
       const other = define(class extends make() {});
       const {added} = spyListeners([other], () => document.body.append(other));
       const mine = added.filter((a) => a.target === other && a.type.startsWith('pointer'));
-      expect(mine.map((a) => a.type)).to.have.members(['pointerdown', 'pointerup', 'pointercancel']);
+      expect(mine.map((a) => a.type)).to.have.members(['pointerdown', 'pointermove', 'pointerup', 'pointercancel']);
       expect(mine.every((a) => a.options.passive === true)).to.equal(true);
       other.remove();
     });

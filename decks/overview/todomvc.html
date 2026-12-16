@@ -1,0 +1,656 @@
+<!doctype html>
+<!-- Built from the bench app (bench/todomvc/tilesandbuttons) as one file for the overview deck. Rebuild it from there, do not edit by hand. localStorage key is 'overview-todos-tilesandbuttons'. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TodoMVC - tilesAndButtons</title>
+<style>
+/*
+ * tilesAndButtons theming.
+ *
+ * data-theme on any element: auto (or empty) | light | dark | inverse.
+ * - Colors are defined once with light-dark(); data-theme only sets color-scheme.
+ * - --tb-scheme carries the *resolved* scheme (light | dark) down the tree.
+ * - inverse reads its parent's --tb-scheme with a container style query, so the
+ *   nearest themed ancestor always wins and inverse can nest.
+ */
+
+@property --tb-scheme {
+  syntax: 'light | dark';
+  inherits: true;
+  initial-value: light;
+}
+
+:root {
+  /* The default palette is the tilesDeck look. Override these tokens to restyle an app. */
+  --tb-font-color: light-dark(#1b1f24, #e8eaed);
+  --tb-background-color: light-dark(#fafafa, #111418);
+  --tb-border-color: light-dark(#c9ced6, #3a414b);
+  --tb-hover-color: light-dark(#1b1f24, #e8eaed);
+  --tb-hover-background: light-dark(#eef0f3, #1d2228);
+  --tb-hover-border-color: light-dark(#1b1f24, #e8eaed);
+  --tb-outline-color: light-dark(#2f6fde, #7aa7ff);
+  --tb-glow-color: light-dark(#00a37a, #00ffaa);
+  --tb-glass-opacity: 60%;
+  --tb-glass-blur: 12px;
+}
+
+/* Auto: the page root without data-theme, or data-theme="auto" / "". */
+:root:not([data-theme]),
+[data-theme='auto'],
+[data-theme=''] {
+  color-scheme: light dark;
+  --tb-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]),
+  [data-theme='auto'],
+  [data-theme=''] {
+    --tb-scheme: dark;
+  }
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --tb-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --tb-scheme: dark;
+}
+
+/* Inverse: opposite of the parent's resolved scheme. */
+@container style(--tb-scheme: dark) {
+  [data-theme='inverse'] {
+    color-scheme: light;
+    --tb-scheme: light;
+  }
+}
+
+@container style(--tb-scheme: light) {
+  [data-theme='inverse'] {
+    color-scheme: dark;
+    --tb-scheme: dark;
+  }
+}
+
+/* Every themed element paints its own surface. */
+:root,
+[data-theme] {
+  color: var(--tb-font-color);
+  background-color: var(--tb-background-color);
+}
+
+/* Glossy buttons: highlight and shade are mixed from the surface token, so they
+   follow light, dark and inverse. */
+:where([data-theme]) button {
+  cursor: pointer;
+  --tb-border-radius: 0.5em;
+  --tb-border-width: 0.01em;
+  --tb-padding: 0.25em 0.5em;
+  --tb-gloss-base: var(--tb-background-color);
+  padding: var(--tb-padding);
+  color: var(--tb-font-color);
+  background-color: var(--tb-gloss-base);
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--tb-gloss-base), white 28%) 0%,
+    color-mix(in srgb, var(--tb-gloss-base), white 8%) 48%,
+    var(--tb-gloss-base) 52%,
+    color-mix(in srgb, var(--tb-gloss-base), black 8%) 100%
+  );
+  border: var(--tb-border-width) solid var(--tb-border-color);
+  border-radius: var(--tb-border-radius);
+  box-shadow:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.18)),
+    0 1px 2px rgb(0 0 0 / 0.18);
+}
+
+:where([data-theme]) button:hover {
+  --tb-gloss-base: var(--tb-hover-background);
+  color: var(--tb-hover-color);
+  border-color: var(--tb-hover-border-color);
+}
+
+:where([data-theme]) button:active {
+  --tb-gloss-base: color-mix(in srgb, var(--tb-hover-background), var(--tb-font-color) 10%);
+}
+
+/* Glow focus ring; the outline stays for forced-colors and high-contrast users. */
+:where([data-theme]) button:focus-visible {
+  outline: 2px solid var(--tb-outline-color);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0.4em var(--tb-glow-color),
+    0 0 1em var(--tb-glow-color);
+}
+
+/*
+ * Glass surface: data-surface="glass" (or .glass). The tint is the theme's own
+ * background, mixed with transparency, so glass follows the resolved scheme and
+ * flips under inverse. Needs something behind it to frost.
+ */
+[data-surface='glass'],
+.glass {
+  background-color: color-mix(in srgb, var(--tb-background-color) var(--tb-glass-opacity), transparent);
+  background-image: linear-gradient(
+    to bottom,
+    light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.08)),
+    transparent 60%
+  );
+  -webkit-backdrop-filter: blur(var(--tb-glass-blur)) saturate(1.5);
+  backdrop-filter: blur(var(--tb-glass-blur)) saturate(1.5);
+  border: var(--tb-border-width, 1px) solid color-mix(in srgb, var(--tb-font-color) 14%, transparent);
+  border-radius: var(--tb-border-radius, 0.5em);
+  box-shadow:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.12)),
+    0 0.5em 2em rgb(0 0 0 / 0.12);
+}
+
+/* Viewers who ask for more contrast or less transparency get a solid surface.
+   Separate rules on purpose: a browser that doesn't know one feature (Firefox and
+   prefers-reduced-transparency) drops the whole rule, which would lose the other. */
+@media (prefers-contrast: more) {
+  [data-surface='glass'],
+  .glass {
+    background-color: var(--tb-background-color);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--tb-border-color);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-surface='glass'],
+  .glass {
+    background-color: var(--tb-background-color);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--tb-border-color);
+  }
+}
+
+/*
+ * Pill look, opt-in: add class="pill" to a button or link. A 1px border, round
+ * ends, and the accent color on hover and focus. It replaces the glossy button.
+ */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.45em 1em;
+  color: var(--tb-font-color);
+  border: 1px solid var(--tb-border-color);
+  border-radius: 999px;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pill:hover,
+.pill:focus-visible {
+  color: var(--tb-outline-color);
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--tb-outline-color);
+  outline-offset: 2px;
+}
+
+/* A flat pill, unless it is glass: no gloss, no glow. */
+.pill:not([data-surface='glass'], .glass) {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* A row of pills: wraps, centered, with pill-shaped ends. Pair with class="glass" for a frosted bar. */
+.pill-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.6rem 1.4rem;
+  border-radius: 999px;
+}
+:root {
+  --muted: color-mix(in srgb, var(--tb-font-color), var(--tb-background-color) 55%);
+  --faint: color-mix(in srgb, var(--tb-font-color), var(--tb-background-color) 80%);
+}
+body { margin: 0; font: 14px/1.4em system-ui, sans-serif; background: var(--tb-background-color); color: var(--tb-font-color); }
+[hidden] { display: none !important; }
+todo-app { display: block; }
+.todoapp { max-width: 550px; margin: 130px auto 40px; background: var(--tb-background-color); border: 1px solid var(--tb-border-color); position: relative; }
+.todoapp h1 { position: absolute; top: -110px; width: 100%; margin: 0; font-size: 80px; font-weight: 200; text-align: center; color: var(--muted); }
+.new-todo, .edit { box-sizing: border-box; width: 100%; margin: 0; padding: 16px 16px 16px 60px; font: inherit; font-size: 24px; color: inherit; background: transparent; border: 0; outline: 0; }
+.new-todo { border-bottom: 1px solid var(--tb-border-color); }
+.new-todo:focus-visible, .edit:focus-visible { outline: 2px solid var(--tb-outline-color); outline-offset: -2px; }
+.new-todo::placeholder { font-style: italic; color: var(--faint); }
+.main { position: relative; }
+.toggle-all { position: absolute; top: -55px; left: -12px; width: 60px; height: 34px; opacity: 0; }
+.toggle-all + label { position: absolute; top: -55px; left: 0; width: 60px; height: 34px; font-size: 0; }
+.toggle-all + label::before { content: "\276F"; display: block; font-size: 22px; padding: 10px 27px; transform: rotate(90deg); color: var(--faint); }
+.toggle-all:checked + label::before { color: var(--tb-font-color); }
+.toggle-all:focus-visible + label { outline: 2px solid var(--tb-outline-color); }
+.todo-list, .filters { margin: 0; padding: 0; list-style: none; }
+.todo-list li { position: relative; font-size: 24px; border-bottom: 1px solid var(--tb-border-color); }
+.todo-list li:last-child { border-bottom: 0; }
+.todo-list li.editing { padding: 0; border-bottom: 0; }
+.todo-list li.editing .view { display: none; }
+.todo-list li .edit { display: block; width: calc(100% - 43px); margin: 0 0 0 43px; padding: 12px 16px; border: 1px solid var(--tb-border-color); }
+.toggle { position: absolute; top: 0; bottom: 0; left: 10px; width: 40px; height: 40px; margin: auto 0; cursor: pointer; }
+.todo-list label { display: block; padding: 15px 15px 15px 60px; line-height: 1.2; word-break: break-all; }
+.todo-list li.completed label { color: var(--faint); text-decoration: line-through; }
+.destroy { position: absolute; top: 0; right: 10px; bottom: 0; display: none; width: 40px; height: 40px; margin: auto 0; padding: 0; font-size: 30px; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.destroy::after { content: "\00d7"; }
+.todo-list li:hover .destroy { display: block; }
+.destroy:hover { color: var(--tb-font-color); }
+.footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 15px; color: var(--muted); border-top: 1px solid var(--tb-border-color); }
+.todo-count { min-width: 6em; }
+.todo-count strong { font-weight: 300; }
+.filters { display: flex; gap: 4px; }
+.filters a { padding: 3px 7px; color: inherit; text-decoration: none; border: 1px solid transparent; border-radius: 3px; }
+.filters a:hover { border-color: var(--tb-border-color); }
+.filters a.selected { border-color: var(--tb-hover-border-color); }
+.clear-completed { min-width: 6em; padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: right; }
+.clear-completed:hover { text-decoration: underline; }
+.info { margin: 65px auto 0; text-align: center; font-size: 11px; color: var(--muted); }
+.info p { margin: 10px; }
+
+/* overview deck: transparent page, compact layout for a ~900x440 iframe */
+html, body { background: transparent; }
+body { height: 100vh; overflow: hidden; }
+.todoapp { margin: 66px auto 6px; }
+.todoapp h1 { top: -60px; font-size: 52px; line-height: 1.1; }
+.new-todo { padding-top: 10px; padding-bottom: 10px; }
+.toggle-all, .toggle-all + label { top: -42px; }
+.todo-list { max-height: calc(100vh - 220px); min-height: 60px; overflow-y: auto; overflow-x: hidden; }
+.info { margin: 8px auto 0; }
+.info p { margin: 4px; }
+/* compact type: the slide shows it small, so the bench sizes read as huge */
+.todoapp { max-width: 480px; margin-top: 50px; }
+.todoapp h1 { top: -46px; font-size: 38px; }
+.new-todo, .edit, .todo-list li { font-size: 16px; }
+.new-todo { padding: 9px 12px 9px 44px; }
+.toggle-all, .toggle-all + label { top: -36px; width: 44px; height: 28px; }
+.toggle-all + label::before { font-size: 15px; padding: 7px 17px; }
+.toggle { left: 8px; width: 24px; height: 24px; }
+.todo-list label { padding: 9px 36px 9px 44px; }
+.todo-list li .edit { width: calc(100% - 36px); margin-left: 36px; padding: 8px 12px; }
+.destroy { right: 6px; width: 28px; height: 28px; font-size: 20px; }
+.footer { padding: 7px 12px; font-size: 13px; }
+.todo-list { max-height: calc(100vh - 170px); }
+</style>
+<script type="module">
+// ---- withHandleEvent.js ----
+// The element is its own listener (`addEventListener(type, this)`): one handleEvent(event)
+// calls `on<type>` (onclick, onpointerdown, ...). No bound functions to keep or remove.
+// See README "Gestures".
+//
+//   class X extends withHandleEvent(HTMLElement) {
+//     static events = ['click', {type: 'keydown', target: 'document'}];
+//     onclick(event) {}
+//     onkeydown(event) {}
+//   }
+//
+// Entries are a type or {type, target, passive, capture}. Passive is the default, so a
+// handler cannot preventDefault(); pass `passive: false` when it must. `target` is
+// 'document', 'window', a function returning the target, or omitted (the element).
+// Each class adds its own `static events`; the lists of the whole class chain are used.
+
+const targetOf = (el, target) =>
+  target === 'document' ? document : target === 'window' ? window : typeof target === 'function' ? target(el) : el;
+
+function withHandleEvent(Base) {
+  return class HandleEvent extends Base {
+    #added = [];
+
+    handleEvent(event) {
+      this[`on${event.type}`]?.(event);
+    }
+
+    connectedCallback() {
+      super.connectedCallback?.();
+      if (this.#added.length) return;
+      for (let C = this.constructor; C && C !== HTMLElement; C = Object.getPrototypeOf(C)) {
+        if (!Object.hasOwn(C, 'events')) continue;
+        for (const entry of C.events) {
+          const {type, target, passive = true, capture = false} = typeof entry === 'string' ? {type: entry} : entry;
+          const t = targetOf(this, target);
+          t.addEventListener(type, this, {passive, capture});
+          this.#added.push([t, type, capture]);
+        }
+      }
+    }
+
+    disconnectedCallback() {
+      super.disconnectedCallback?.();
+      for (const [t, type, capture] of this.#added) t.removeEventListener(type, this, {capture});
+      this.#added = [];
+    }
+  };
+}
+
+// ---- keyed.js ----
+/**
+ * @license
+ * Copyright (c) 2026 Mikhail Vazhenin
+ * SPDX-License-Identifier: MIT
+ */
+
+const ROWS = new WeakMap(); // parent -> Map(key -> node)
+
+/**
+ * Keeps `parent`'s children in step with `items`, one node per key, touching only what changed.
+ * - `key(item)`: a unique, stable key (an id).
+ * - `create(item)`: builds the node for a new key. Called once per key.
+ * - `update(node, item)`: optional. Called for every kept key, so write only values that differ.
+ * Nodes whose key left are removed, new keys are added, kept nodes stay in the DOM (focus, input
+ * state and listeners survive) and are moved only when the order changed. Removing 1 of 1,000 items
+ * is 1 DOM record. `parent` must hold only this list's nodes. Duplicate keys are not supported.
+ * Returns the Map of key -> node.
+ */
+function syncList(parent, items, {key, create, update}) {
+  const old = ROWS.get(parent) ?? new Map();
+  const rows = new Map();
+  for (const item of items) {
+    const k = key(item);
+    let node = old.get(k);
+    if (node) update?.(node, item);
+    else node = create(item);
+    rows.set(k, node);
+  }
+  for (const [k, node] of old) if (!rows.has(k)) node.remove();
+  let cursor = parent.firstChild;
+  for (const node of rows.values()) {
+    if (node === cursor) cursor = cursor.nextSibling;
+    else parent.insertBefore(node, cursor);
+  }
+  ROWS.set(parent, rows);
+  return rows;
+}
+
+// ---- store.js ----
+// Pure TodoMVC state: no DOM, no globals. Storage is injected.
+
+const FILTERS = {
+  all: () => true,
+  active: (t) => !t.completed,
+  completed: (t) => t.completed,
+};
+
+/** Maps a location hash to a filter name. Unknown hashes mean "all". */
+function filterFromHash(hash) {
+  const name = String(hash ?? '').replace(/^#\/?/, '');
+  return name && Object.hasOwn(FILTERS, name) ? name : 'all';
+}
+
+/** Parses stored JSON into valid todos. Bad data gives an empty list. */
+function parseTodos(json) {
+  try {
+    const list = JSON.parse(json);
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((t) => t && typeof t.id === 'number' && typeof t.title === 'string')
+      .map((t) => ({id: t.id, title: t.title, completed: t.completed === true}));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * @param {{load(): string|null, save(json: string): void}} [storage]
+ * Saves are coalesced: many changes in one tick write once, in a microtask.
+ */
+function createStore(storage) {
+  let todos = parseTodos(storage?.load());
+  let nextId = todos.reduce((max, t) => Math.max(max, t.id), 0) + 1;
+  let pending = false;
+
+  const changed = () => {
+    if (!storage || pending) return;
+    pending = true;
+    queueMicrotask(() => {
+      pending = false;
+      storage.save(JSON.stringify(todos));
+    });
+  };
+
+  return {
+    get todos() {
+      return todos;
+    },
+    /** Adds a trimmed title. Returns the todo, or null if the title is empty. */
+    add(title) {
+      title = title.trim();
+      if (!title) return null;
+      const todo = {id: nextId++, title, completed: false};
+      todos = [...todos, todo];
+      changed();
+      return todo;
+    },
+    toggle(id, completed) {
+      const todo = todos.find((t) => t.id === id);
+      if (!todo) return;
+      todo.completed = completed ?? !todo.completed;
+      changed();
+    },
+    toggleAll(completed) {
+      for (const t of todos) t.completed = completed;
+      changed();
+    },
+    remove(id) {
+      todos = todos.filter((t) => t.id !== id);
+      changed();
+    },
+    /** Sets a trimmed title. An empty title removes the todo. */
+    edit(id, title) {
+      title = title.trim();
+      if (!title) return this.remove(id);
+      const todo = todos.find((t) => t.id === id);
+      if (todo) todo.title = title;
+      changed();
+    },
+    clearCompleted() {
+      todos = todos.filter((t) => !t.completed);
+      changed();
+    },
+    visible(filter) {
+      return todos.filter(FILTERS[filter] ?? FILTERS.all);
+    },
+    get remaining() {
+      return todos.reduce((n, t) => n + !t.completed, 0);
+    },
+    get completedCount() {
+      return todos.length - this.remaining;
+    },
+  };
+}
+
+// ---- todo-app.js ----
+const KEY = 'overview-todos-tilesandbuttons';
+const ROW = document.createElement('template');
+ROW.innerHTML =
+  '<li><div class="view"><input class="toggle" type="checkbox"><label></label><button class="destroy" aria-label="Delete"></button></div></li>';
+
+const storage = {
+  load: () => localStorage.getItem(KEY),
+  save: (json) => localStorage.setItem(KEY, json),
+};
+
+class TodoApp extends withHandleEvent(HTMLElement) {
+  static events = ['keydown', 'click', 'change', 'dblclick', 'focusout', {type: 'hashchange', target: 'window'}];
+
+  #store = createStore(storage);
+  #filter = 'all';
+  #queued = false;
+  #edit = null; // {li, input, id}
+  #newTodo; #main; #toggleAll; #list; #footer; #number; #word; #clear; #links;
+
+  connectedCallback() {
+    super.connectedCallback();
+    const $ = (s) => this.querySelector(s);
+    this.#newTodo = $('.new-todo');
+    this.#main = $('.main');
+    this.#toggleAll = $('.toggle-all');
+    this.#list = $('.todo-list');
+    this.#footer = $('.footer');
+    const count = $('.todo-count');
+    this.#number = count.firstElementChild;
+    this.#word = count.lastChild;
+    this.#clear = $('.clear-completed');
+    this.#links = [...this.querySelectorAll('.filters a')];
+    this.#filter = filterFromHash(location.hash);
+    this.#render();
+  }
+
+  // One render per tick, however many changes the tick made.
+  #schedule() {
+    if (this.#queued) return;
+    this.#queued = true;
+    queueMicrotask(() => this.#render());
+  }
+
+  #render() {
+    this.#queued = false;
+    const store = this.#store, total = store.todos.length, done = store.completedCount;
+    // syncList calls create only for a new key and update only for a kept one, so create fills the row too.
+    const update = (li, t) => {
+      const label = li.firstElementChild.children[1], toggle = li.firstElementChild.firstElementChild;
+      if (label.textContent !== t.title) label.textContent = t.title;
+      if (toggle.checked !== t.completed) toggle.checked = t.completed;
+      if (li.classList.contains('completed') !== t.completed) li.classList.toggle('completed', t.completed);
+    };
+    syncList(this.#list, store.visible(this.#filter), {
+      key: (t) => t.id,
+      create: (t) => {
+        const li = ROW.content.firstElementChild.cloneNode(true);
+        li.dataset.id = t.id;
+        update(li, t);
+        return li;
+      },
+      update,
+    });
+    const left = total - done;
+    this.#main.hidden = this.#footer.hidden = total === 0;
+    this.#toggleAll.checked = total > 0 && left === 0;
+    this.#number.textContent = left;
+    this.#word.data = left === 1 ? ' item left' : ' items left';
+    this.#clear.hidden = done === 0;
+    for (const a of this.#links) a.classList.toggle('selected', filterFromHash(a.hash) === this.#filter);
+  }
+
+  #id(e) {
+    return +e.target.closest('li')?.dataset.id;
+  }
+
+  onkeydown(e) {
+    if (e.isComposing) return;
+    const {target} = e;
+    if (target === this.#newTodo) {
+      if (e.key === 'Enter' && this.#store.add(target.value)) {
+        target.value = '';
+        this.#schedule();
+      }
+    } else if (target.classList.contains('edit')) {
+      if (e.key === 'Enter') this.#finishEdit(true);
+      else if (e.key === 'Escape') this.#finishEdit(false);
+    }
+  }
+
+  onclick(e) {
+    const {target} = e;
+    if (target.classList.contains('destroy')) this.#store.remove(this.#id(e));
+    else if (target === this.#clear) this.#store.clearCompleted();
+    else return;
+    this.#schedule();
+  }
+
+  onchange(e) {
+    const {target} = e;
+    if (target === this.#toggleAll) this.#store.toggleAll(target.checked);
+    else if (target.classList.contains('toggle')) this.#store.toggle(this.#id(e), target.checked);
+    else return;
+    this.#schedule();
+  }
+
+  ondblclick(e) {
+    const li = e.target.tagName === 'LABEL' && e.target.closest('li');
+    if (!li) return;
+    const input = document.createElement('input');
+    input.className = 'edit';
+    input.value = e.target.textContent;
+    li.append(input);
+    li.classList.add('editing');
+    this.#edit = {li, input, id: +li.dataset.id};
+    input.focus();
+  }
+
+  onfocusout(e) {
+    if (e.target === this.#edit?.input) this.#finishEdit(true);
+  }
+
+  #finishEdit(save) {
+    const edit = this.#edit;
+    if (!edit) return;
+    this.#edit = null;
+    if (save) this.#store.edit(edit.id, edit.input.value);
+    edit.input.remove();
+    edit.li.classList.remove('editing');
+    this.#schedule();
+  }
+
+  onhashchange() {
+    this.#filter = filterFromHash(location.hash);
+    this.#schedule();
+  }
+}
+
+customElements.define('todo-app', TodoApp);
+
+// Follow the deck's light/dark switch (parent <html data-theme>). Same-origin only.
+try {
+  if (window.parent === window) throw 0; // not in an iframe: keep own theme
+  const root = window.parent.document.documentElement;
+  const sync = () => {
+    const t = root.getAttribute('data-theme');
+    const me = document.documentElement;
+    if (t === null) me.removeAttribute('data-theme');
+    else if (me.getAttribute('data-theme') !== t) me.setAttribute('data-theme', t);
+  };
+  sync();
+  new MutationObserver(sync).observe(root, {attributes: true, attributeFilter: ['data-theme']});
+} catch {}
+</script>
+</head>
+<body>
+<todo-app>
+  <section class="todoapp">
+    <header class="header">
+      <h1>todos</h1>
+      <input class="new-todo" placeholder="What needs to be done?" aria-label="New todo" autocomplete="off" autofocus>
+    </header>
+    <section class="main" hidden>
+      <input id="toggle-all" class="toggle-all" type="checkbox">
+      <label for="toggle-all">Mark all as complete</label>
+      <ul class="todo-list"></ul>
+    </section>
+    <footer class="footer" hidden>
+      <span class="todo-count"><strong>0</strong> items left</span>
+      <ul class="filters">
+        <li><a class="selected" href="#/">All</a></li>
+        <li><a href="#/active">Active</a></li>
+        <li><a href="#/completed">Completed</a></li>
+      </ul>
+      <button class="clear-completed" hidden>Clear completed</button>
+    </footer>
+  </section>
+</todo-app>
+<footer class="info"><p>Double-click to edit a todo</p></footer>
+</body>
+</html>

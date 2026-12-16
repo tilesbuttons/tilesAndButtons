@@ -56,10 +56,10 @@ describe('native components', () => {
     expect(el.shadowRoot.querySelector('button').disabled).to.equal(false);
   });
 
-  it('a card has nine slots and routes named children to them', async () => {
+  it('a card has nine slots, rendered for the ones that have children, and routes them', async () => {
     const f = await mount(`<${CARD}><b slot="top-left">a</b><i slot="bottom">b</i><p>c</p></${CARD}>`);
     const el = f.querySelector(CARD);
-    expect(el.shadowRoot.querySelectorAll('slot')).to.have.length(9);
+    expect(el.shadowRoot.querySelectorAll('slot')).to.have.length(3);
     expect(el.shadowRoot.querySelector('slot[name="top-left"]').assignedElements()[0].tagName).to.equal('B');
     expect(el.shadowRoot.querySelector('slot[name="bottom"]').assignedElements()[0].tagName).to.equal('I');
     expect(el.shadowRoot.querySelector('slot:not([name])').assignedElements()[0].tagName).to.equal('P');
@@ -93,5 +93,133 @@ describe('native components', () => {
     el.requestUpdate();
     await el.updateComplete;
     expect(el.shadowRoot.textContent).to.equal('3');
+  });
+
+  describe('in-place update', () => {
+    class Form extends CardElement {
+      label = 'a';
+      extra = false;
+      render() {
+        return [
+          h('label', {}, this.label),
+          h('input', {type: 'text', class: this.extra ? 'x' : null}),
+          this.extra ? h('b', {}, 'more') : null,
+        ].filter(Boolean);
+      }
+    }
+    customElements.define('x-form', Form);
+
+    it('keeps the same nodes for unchanged parts and changes only what differs', async () => {
+      const f = await mount('<x-form></x-form>');
+      const el = f.querySelector('x-form');
+      const [label, input] = el.shadowRoot.children;
+      const textNode = label.firstChild;
+      el.label = 'b';
+      el.extra = true;
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(el.shadowRoot.children[0]).to.equal(label);
+      expect(el.shadowRoot.children[1]).to.equal(input);
+      expect(label.firstChild).to.equal(textNode);
+      expect(label.textContent).to.equal('b');
+      expect(input.className).to.equal('x');
+      expect(el.shadowRoot.children).to.have.length(3);
+      el.extra = false;
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(el.shadowRoot.children).to.have.length(2);
+      expect(input.hasAttribute('class')).to.equal(false);
+    });
+
+    it('focus and typed input survive an update', async () => {
+      const f = await mount('<x-form></x-form>');
+      const el = f.querySelector('x-form');
+      const input = el.shadowRoot.querySelector('input');
+      input.focus();
+      input.value = 'typed';
+      input.setSelectionRange(2, 4);
+      el.label = 'changed';
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(el.shadowRoot.activeElement).to.equal(input);
+      expect(input.value).to.equal('typed');
+      expect(input.selectionStart).to.equal(2);
+      expect(input.selectionEnd).to.equal(4);
+    });
+
+    it('an update with nothing changed makes no DOM changes', async () => {
+      const f = await mount('<x-form></x-form>');
+      const el = f.querySelector('x-form');
+      const seen = [];
+      const mo = new MutationObserver((r) => seen.push(...r));
+      mo.observe(el.shadowRoot, {subtree: true, childList: true, attributes: true, characterData: true});
+      el.requestUpdate();
+      await el.updateComplete;
+      await new Promise((r) => setTimeout(r));
+      seen.push(...mo.takeRecords());
+      mo.disconnect();
+      expect(seen).to.have.length(0);
+    });
+
+    it('a button keeps its inner button across the disabled toggle', async () => {
+      const f = await mount(`<${BUTTON}>Go</${BUTTON}>`);
+      const el = f.querySelector(BUTTON);
+      const inner = el.shadowRoot.querySelector('button');
+      el.setAttribute('disabled', '');
+      await el.updateComplete;
+      expect(el.shadowRoot.querySelector('button')).to.equal(inner);
+      expect(inner.disabled).to.equal(true);
+    });
+
+    it('swapping a tag replaces that node only', async () => {
+      class Swap extends CardElement {
+        tag = 'p';
+        render() {
+          return [h('i'), h(this.tag)];
+        }
+      }
+      customElements.define('x-swap', Swap);
+      const f = await mount('<x-swap></x-swap>');
+      const el = f.querySelector('x-swap');
+      const first = el.shadowRoot.children[0];
+      el.tag = 'div';
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(el.shadowRoot.children[0]).to.equal(first);
+      expect(el.shadowRoot.children[1].tagName).to.equal('DIV');
+    });
+
+    it('a touched checkbox follows state, and a select follows its selected option', async () => {
+      class Ctl extends CardElement {
+        done = false;
+        pick = 'a';
+        render() {
+          return [
+            h('input', {type: 'checkbox', checked: this.done}),
+            h('select', {}, h('option', {value: 'a', selected: this.pick === 'a'}, 'A'), h('option', {value: 'b', selected: this.pick === 'b'}, 'B')),
+          ];
+        }
+      }
+      customElements.define('x-ctl', Ctl);
+      const f = await mount('<x-ctl></x-ctl>');
+      const el = f.querySelector('x-ctl');
+      const box = el.shadowRoot.querySelector('input');
+      const select = el.shadowRoot.querySelector('select');
+      box.click();
+      expect(box.checked).to.equal(true);
+      el.done = false;
+      el.pick = 'b';
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(el.shadowRoot.querySelector('input')).to.equal(box);
+      expect(box.checked).to.equal(false);
+      expect(select.value).to.equal('b');
+      el.done = true;
+      el.pick = 'a';
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(box.checked).to.equal(true);
+      expect(select.value).to.equal('a');
+    });
   });
 });

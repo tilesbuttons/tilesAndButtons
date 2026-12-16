@@ -1,6 +1,6 @@
 import {expect} from '@esm-bundle/chai';
 import {sendKeys} from '@web/test-runner-commands';
-import {loadCss, os, cleanup} from './helpers.js';
+import {loadCss, os, cleanup, contrast, LIGHT_BG, DARK_BG} from './helpers.js';
 import {ThemeElement} from '../theme.js';
 
 const root = document.documentElement;
@@ -40,6 +40,51 @@ describe('<tb-theme>', () => {
     expect(radio(el, 'auto').checked).to.equal(true);
     expect(el.value).to.equal('auto');
     expect(root.getAttribute('data-theme')).to.equal('auto');
+  });
+
+  describe('compact', () => {
+    const buttons = (el) => [...el.shadowRoot.querySelectorAll('.icons button')];
+    const visible = (node) => getComputedStyle(node).display !== 'none';
+
+    it('shows one icon button per theme and hides the radio group', () => {
+      const el = mount({compact: ''});
+      expect(visible(el.shadowRoot.querySelector('fieldset'))).to.equal(false);
+      expect(visible(el.shadowRoot.querySelector('.icons'))).to.equal(true);
+      expect(buttons(el).map((b) => b.value)).to.deep.equal(['auto', 'light', 'dark']);
+    });
+
+    it('without the attribute the icon buttons are hidden', () => {
+      const el = mount();
+      expect(visible(el.shadowRoot.querySelector('.icons'))).to.equal(false);
+      expect(visible(el.shadowRoot.querySelector('fieldset'))).to.equal(true);
+    });
+
+    it('each button has an accessible name and a tooltip, the icon is hidden from readers', () => {
+      const el = mount({compact: ''});
+      const names = buttons(el).map((b) => [b.getAttribute('aria-label'), b.title]);
+      expect(names).to.deep.equal([['Auto', 'Auto'], ['Light', 'Light'], ['Dark', 'Dark']]);
+      expect(buttons(el).every((b) => b.querySelector('[aria-hidden="true"]'))).to.equal(true);
+    });
+
+    it('aria-pressed marks the active theme and follows clicks', () => {
+      const el = mount({compact: ''});
+      const pressed = () => buttons(el).map((b) => b.getAttribute('aria-pressed'));
+      expect(pressed()).to.deep.equal(['true', 'false', 'false']);
+      buttons(el)[2].click();
+      expect(pressed()).to.deep.equal(['false', 'false', 'true']);
+      expect(root.getAttribute('data-theme')).to.equal('dark');
+      expect(localStorage.getItem('tb-theme')).to.equal('dark');
+      expect(radio(el, 'dark').checked).to.equal(true);
+    });
+
+    it('is operable by keyboard (Tab to a button, Enter picks it)', async () => {
+      const el = mount({compact: ''});
+      el.focus();
+      await sendKeys({press: 'Tab'});
+      await sendKeys({press: 'Tab'});
+      await sendKeys({press: 'Enter'});
+      expect(el.value).to.equal('light');
+    });
   });
 
   it('choosing an option sets data-theme on the page root, reflects value, persists', () => {
@@ -131,4 +176,59 @@ describe('<tb-theme>', () => {
     await sendKeys({press: 'ArrowRight'});
     expect(el.value).to.equal('dark');
   });
+});
+
+describe('<tb-theme> selected state', () => {
+  before(loadCss);
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+  after(() => os('light'));
+
+  for (const scheme of ['light', 'dark']) {
+    for (const surface of ['plain', 'glass']) {
+      it(`ring of the checked option reaches 3:1 on the control (${scheme}, ${surface})`, async () => {
+        await os(scheme);
+        const host = document.createElement('div');
+        host.className = 'fixture';
+        if (surface === 'glass') host.setAttribute('data-surface', 'glass');
+        const el = document.createElement('tb-theme');
+        el.setAttribute('for', 'sel-target');
+        host.append(el);
+        document.body.append(host);
+        const bg = getComputedStyle(host.parentElement.closest('html')).backgroundColor;
+        const checked = el.shadowRoot.querySelector('label:has(input:checked)');
+        const other = el.shadowRoot.querySelector('label:not(:has(input:checked))');
+        const ring = getComputedStyle(checked).boxShadow.match(/rgb[a]?\([^)]*\)/)[0];
+        const base = getComputedStyle(document.documentElement).getPropertyValue('--tb-scheme').trim();
+        expect(base).to.equal(scheme);
+        const page = scheme === 'light' ? LIGHT_BG : DARK_BG;
+        expect(bg).to.equal(page);
+        expect(contrast(ring, page)).to.be.at.least(3);
+        expect(getComputedStyle(checked).boxShadow).to.not.equal('none');
+        expect(getComputedStyle(other).boxShadow).to.equal('none');
+        expect(getComputedStyle(checked).backgroundColor).to.not.equal(getComputedStyle(other).backgroundColor);
+      });
+    }
+  }
+});
+
+describe('<tb-theme> label centering', () => {
+  before(loadCss);
+  afterEach(cleanup);
+  for (const height of [null, 44]) {
+    it(`label text is vertically centered${height ? ` at ${height}px host height` : ' at default size'}`, () => {
+      const el = mount();
+      if (height) el.style.height = `${height}px`;
+      for (const label of el.shadowRoot.querySelectorAll('label')) {
+        const range = document.createRange();
+        range.selectNodeContents(label.lastChild);
+        const t = range.getBoundingClientRect();
+        const l = label.getBoundingClientRect();
+        expect(Math.abs((t.top + t.bottom) / 2 - (l.top + l.bottom) / 2)).to.be.below(1);
+        if (height) expect(l.height).to.be.above(height - 14);
+      }
+    });
+  }
 });

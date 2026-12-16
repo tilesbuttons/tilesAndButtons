@@ -1,4 +1,5 @@
 {
   "title": "Theming",
-  "start": "2-2"
+  "nav": "edges",
+  "back": {"from": "referrer", "href": "../overview/", "label": "Overview"}
 }
